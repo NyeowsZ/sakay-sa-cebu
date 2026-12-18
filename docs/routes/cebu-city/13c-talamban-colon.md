@@ -1,7 +1,9 @@
 ---
 id: 13c-talamban-colon
 code: "13C"
-name: "Talamban – Banilad – Ayala – Echavez – Sikatuna – Colon"
+origin: "Talamban"
+destination: "Colon"
+via: "Ayala Center"
 signboard: "13C TALAMBAN / BANILAD / AYALA / COLON"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["it-park-terminal", "ayala-center-cebu", "colon-downtown"]
 directions:
   outbound:
-    label: "Talamban → Banilad → Ayala → Echavez → Colon"
     osmRelationId: 21251276
     routingAnchors:
       - [10.370950, 123.924790, "Tantay PUJ Terminal (Talamban)"]
@@ -28,7 +29,6 @@ directions:
       - "Echavez St / Sikatuna"
       - "Colon Street / Downtown"
   inbound:
-    label: "Colon → Sikatuna → Echavez → Ayala → Banilad → Talamban"
     osmRelationId: 21251275
     routingAnchors:
       - [10.296302, 123.898280, "Colon Street / Downtown"]

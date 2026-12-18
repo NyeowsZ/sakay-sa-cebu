@@ -11,6 +11,7 @@ import type {
   VehicleFilter,
 } from '../types.ts';
 import { pointToPolylineInfo, haversineMeters } from './geo.ts';
+import { getDirectionHeading } from '../utils/routeNaming.ts';
 
 function nearestLandmarkName(lat: number, lng: number, anchors: AnchorTuple[] = []): string {
   let bestName = '';
@@ -39,7 +40,7 @@ function bestDirectionMatch(route: Route, spot: { lat: number; lng: number; labe
     if (info && info.distanceMeters <= radiusMeters) {
       dirs.push({
         directionKey: dirKey,
-        directionLabel: dir.label || dirKey,
+        directionLabel: getDirectionHeading(route, dirKey, { includeVia: true }),
         distanceMeters: info.distanceMeters,
         segmentIndex: info.segmentIndex,
         nearestLandmark: nearestLandmarkName(spot.lat, spot.lng, anchors) || spot.label || '',

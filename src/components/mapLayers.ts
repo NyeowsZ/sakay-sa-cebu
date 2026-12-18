@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { AnchorTuple, AppState, LatLngTuple, OverlapHub, Route, RouteDirection } from '../types.ts';
 import { findPassingRoutes, compareTrace } from '../engine/traceMatcher.ts';
 import { escapeHtml } from '../utils/format.ts';
+import { getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 
 interface DrawSpecItem {
   route: Route;
@@ -16,6 +17,7 @@ interface HoverRouteMeta {
   id: string;
   code: string;
   name: string;
+  via: string;
   color: string;
   latlngs: LatLngTuple[];
 }
@@ -101,8 +103,8 @@ export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]
   return { routesToDraw, overlapHubs };
 }
 
-function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: string; color: string }>): string {
-  const unique: Array<{ id: string; code: string; name: string; color: string }> = [];
+function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: string; via?: string; color: string }>): string {
+  const unique: Array<{ id: string; code: string; name: string; via?: string; color: string }> = [];
   const seen = new Set<string>();
   for (const r of routes) {
     if (seen.has(r.id)) continue;
@@ -115,7 +117,10 @@ function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: str
       (r) => `
     <div class="route-hover-card">
       <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
-      <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+      <span class="route-hover-text">
+        <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+        ${r.via ? `<span class="route-hover-via">${escapeHtml(r.via)}</span>` : ''}
+      </span>
     </div>`
     )
     .join('')}</div>`;
@@ -158,7 +163,14 @@ export function drawRoutesAndMarkers(
         dir.path && dir.path.length >= 2 ? dir.path : anchors.map(([lat, lng]): LatLngTuple => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
-      drawnMeta.push({ id: route.id, code: route.code, name: route.name, color: item.color, latlngs: rawLatLngs });
+      drawnMeta.push({
+        id: route.id,
+        code: route.code,
+        name: getRouteTitle(route),
+        via: getRouteVia(route),
+        color: item.color,
+        latlngs: rawLatLngs,
+      });
       slots.push({ item, dirKey, dir, anchors, rawLatLngs, isFirstDir: dirKey === entries[0][0] });
     }
   }
@@ -192,7 +204,9 @@ export function drawRoutesAndMarkers(
       dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '6 5' : undefined),
     });
 
-    const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
+    const baseCard = buildRouteCardsHtml([
+      { id: route.id, code: route.code, name: getRouteTitle(route), via: getRouteVia(route), color },
+    ]);
     line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
     line.on('mousemove', (e: L.LeafletMouseEvent) => {
       const hits = drawnMeta.filter((m) => {

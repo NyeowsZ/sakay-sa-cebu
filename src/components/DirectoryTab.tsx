@@ -1,30 +1,8 @@
 import { useState } from 'react';
-import type { AppState, Route } from '../types.ts';
+import type { AppState } from '../types.ts';
 import { formatVehicleLabel } from '../utils/format.ts';
+import { getRouteSearchText, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { downloadKml } from '../utils/googleMaps.ts';
-
-const CORRIDOR_LABELS: Record<string, string> = {
-  'north-highway': 'North Highway (Carmen / Danao → NBT)',
-  'mandaue-connectors': 'Mandaue Connectors',
-  'cebu-city': 'Main Cebu City Loops',
-};
-
-function routeMatchesQuery(route: Route, q: string): boolean {
-  if (!q) return true;
-  const hay = [
-    route.code,
-    route.name,
-    route.signboard,
-    ...(route.hubs || []),
-    ...Object.values(route.directions || {}).flatMap((d) => [
-      ...(d.landmarks || []),
-      ...(d.routingAnchors || d.waypoints || []).map((w) => w[2] || ''),
-    ]),
-  ]
-    .join(' ')
-    .toLowerCase();
-  return hay.includes(q);
-}
 
 interface DirectoryTabProps {
   state: AppState;
@@ -39,14 +17,19 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
 
   const filtered = state.routes.filter((r) => {
     const vehOk = state.vehicleFilter === 'all' || (r.vehicleTypes || []).includes(state.vehicleFilter);
-    return vehOk && routeMatchesQuery(r, q);
+    return vehOk && (!q || getRouteSearchText(r).includes(q));
   });
 
-  const groups = ['north-highway', 'mandaue-connectors', 'cebu-city']
+  const knownCorridorIds = new Set(state.config.corridors.map((c) => c.id));
+  const extraCorridors = Array.from(new Set(filtered.map((r) => r.corridor)))
+    .filter((id) => !knownCorridorIds.has(id))
+    .map((id) => ({ id, label: id.replace(/-/g, ' ') }));
+
+  const groups = [...state.config.corridors, ...extraCorridors]
     .map((corridor) => ({
-      corridor,
-      label: CORRIDOR_LABELS[corridor] || corridor,
-      items: filtered.filter((r) => r.corridor === corridor),
+      corridor: corridor.id,
+      label: corridor.label,
+      items: filtered.filter((r) => r.corridor === corridor.id),
     }))
     .filter((g) => g.items.length > 0);
 
@@ -94,7 +77,12 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
                       >
                         {r.code}
                       </span>
-                      <span className="text-xs font-semibold text-slate-900 truncate">{r.name}</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 truncate">{getRouteTitle(r)}</div>
+                        {getRouteVia(r) && (
+                          <div className="text-[11px] text-slate-500 truncate">{getRouteVia(r)}</div>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -121,7 +109,7 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
                   <div className="flex flex-wrap gap-1">
                     {(r.vehicleTypes || []).map((vt) => (
                       <span key={vt} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {formatVehicleLabel(vt)}
+                        {formatVehicleLabel(vt, state.config)}
                       </span>
                     ))}
                   </div>

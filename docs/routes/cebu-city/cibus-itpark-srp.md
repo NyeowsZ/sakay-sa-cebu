@@ -1,7 +1,9 @@
 ---
 id: cibus-itpark-srp
 code: "CIBUS"
-name: "CIBUS / Cebu BRT (IT Park – Ayala – Fuente – CSBT – SM Seaside – Il Corso)"
+origin: "IT Park"
+destination: "Il Corso"
+via: "Ayala & SM Seaside"
 signboard: "CIBUS IT PARK / AYALA / FUENTE / SRP / IL CORSO"
 corridor: cebu-city
 vehicleTypes: ["city_bus"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["it-park-terminal", "ayala-center-cebu"]
 directions:
   outbound:
-    label: "IT Park → Ayala → Fuente → CSBT → SM Seaside → Il Corso"
     osmRelationId: 20586938
     routingAnchors:
       - [10.331739, 123.906563, "Cebu IT Park Transport Terminal"]
@@ -30,7 +31,6 @@ directions:
       - "Mambaling / SM Seaside City Cebu"
       - "Il Corso SRP"
   inbound:
-    label: "Il Corso → SM Seaside → CSBT → Fuente → Ayala → IT Park"
     osmRelationId: 20586939
     routingAnchors:
       - [10.263530, 123.874950, "Il Corso SRP"]

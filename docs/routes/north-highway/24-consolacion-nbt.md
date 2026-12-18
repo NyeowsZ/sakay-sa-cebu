@@ -1,7 +1,9 @@
 ---
 id: 24-consolacion-nbt
 code: "24"
-name: "Consolacion – North Bus Terminal"
+origin: "Consolacion"
+destination: "SM Mabolo"
+via: "Parkmall"
 signboard: "24 CONSOLACION / PARKMALL / SM"
 corridor: north-highway
 vehicleTypes: ["multicab", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "parkmall-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "SM Consolacion → Parkmall → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.379256, 123.964965, "SM City Consolacion"]
@@ -27,7 +28,6 @@ directions:
       - "Parkmall Mandaue"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Parkmall → Consolacion"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

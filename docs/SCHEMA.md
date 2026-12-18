@@ -16,12 +16,24 @@ aliases: ["SM City Cebu", "SM Mabolo", "North Bus Terminal", "NBT"]
 - **Highway Placement Rule**: Hub `lat`/`lng` MUST sit directly on the **actual National Highway shoulder or terminal loading bay** (never an inland town plaza or municipal hall 150m off the highway). Otherwise road-snapping will jog off the highway into residential side streets.
 - **Body**: 1–3 sentences describing boarding bays, landmarks, and typical transfers.
 
+## App Config (`docs/config.json`)
+Central source for UI/domain metadata (never hardcoded inside components):
+- `app`: `{ title, subtitle }`
+- `tabs`: ordered tab IDs & labels (`explore`, `trace`, `directory`)
+- `corridors`: ordered `{ id, label }` groups shown in the Routes directory
+- `vehicles`: `{ label, shortLabel }` per vehicle type
+- `vehicleFilterOrder`: chip order for Explore filters
+- `boardingModes`: human-readable boarding labels (`terminal`, `highway_hail`, `hybrid`)
+- `quickHubIds`, `walkRadiiMeters`, `defaultTrace`, `labels`
+
 ## Route (`docs/routes/<corridor>/*.md`)
 ```yaml
 id: 27-danao-nbt
 code: "27"
-name: Danao – North Bus Terminal
-signboard: "27 DANAO / SM MABOLO / NBT"
+origin: "Danao"
+destination: "SM Mabolo"
+via: "A.S. Fortuna"                         # Optional: 1 short differentiator (no arrow chains)
+signboard: "27 DANAO / SM MABOLO / NBT"     # Actual physical jeep/bus placard
 corridor: north-highway
 vehicleTypes: ["multicab", "modern_puj"]   # traditional_puj | multicab | modern_puj | provincial_bus | city_bus
 boardingMode: highway_hail                  # terminal | highway_hail | hybrid
@@ -31,7 +43,7 @@ fare: null                                  # Reserved / deferred; do not estima
 hubs: ["danao-terminal", "compostela-plaza", "liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Danao → SM Mabolo / NBT"
+    via: "M.J. Cuenco"                      # Optional per-direction override (e.g. one-way loops like 03B)
     osmRelationId: null                     # Optional: exact OSM route=bus/share_taxi relation ID (preferred when available)
     # Minimal shaping anchors ON the actual road (Origin -> real branch turns only -> Destination)
     # Do NOT pack approximate inland town dots along a straight national highway!
@@ -49,7 +61,6 @@ directions:
       - "Highway Seno"
       - "SM Mabolo / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Danao"
     osmRelationId: null
     routingAnchors:
       - [10.3120, 123.9188, "SM Mabolo / North Bus Terminal"]
@@ -66,6 +77,7 @@ directions:
 sources:
   - "URL or citation (required for every route)"
 ```
+- **Derived Display Naming (`src/utils/routeNaming.ts`)**: Never store `name` or arrow-chained `directions.*.label` in route files. Card titles render as `"{origin} to {destination}"` with an optional subtle `"via {via}"` tag; direction headings render as `"To {target}"` (with optional `"· via {dir.via || route.via}"`).
 
 ## Geometry & Coordinate Guardrails (Anti-Detour Rules)
 1. **Separate `routingAnchors` from `landmarks`**:

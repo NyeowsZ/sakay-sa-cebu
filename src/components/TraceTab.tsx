@@ -1,5 +1,6 @@
 import type { AppState } from '../types.ts';
 import { compareTrace } from '../engine/traceMatcher.ts';
+import { getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 
 interface TraceTabProps {
   state: AppState;
@@ -26,7 +27,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
     <div className="space-y-3">
       <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trace A ↔ B</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trip Finder</span>
           <button
             type="button"
             onClick={() => onPatch({ traceFrom: state.traceTo, traceTo: state.traceFrom, tracePair: null })}
@@ -37,7 +38,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
         </div>
         <div className="space-y-1.5">
           <label className="block">
-            <span className="text-[10px] font-bold uppercase text-blue-600">From (A)</span>
+            <span className="text-[10px] font-bold uppercase text-blue-600">From</span>
             <select
               value={state.traceFrom?.hubId || ''}
               onChange={(e) => setHubSpot('traceFrom', e.target.value)}
@@ -51,7 +52,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
             </select>
           </label>
           <label className="block">
-            <span className="text-[10px] font-bold uppercase text-amber-600">To (B)</span>
+            <span className="text-[10px] font-bold uppercase text-amber-600">To</span>
             <select
               value={state.traceTo?.hubId || ''}
               onChange={(e) => setHubSpot('traceTo', e.target.value)}
@@ -69,7 +70,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
 
       {state.tracePair && (
         <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 flex items-center justify-between text-xs">
-          <span className="font-medium text-indigo-900">Isolating selected Blue + Amber pair</span>
+          <span className="font-medium text-indigo-900">Isolating selected transfer pair</span>
           <button
             type="button"
             onClick={() => onPatch({ tracePair: null })}
@@ -95,7 +96,10 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                 <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold text-white bg-emerald-600 mr-1.5">
                   {route.code}
                 </span>
-                <span className="text-xs font-semibold text-slate-900">{route.name}</span>
+                <span className="text-xs font-semibold text-slate-900">{getRouteTitle(route)}</span>
+                {getRouteVia(route) && (
+                  <span className="text-[11px] text-slate-500 ml-1.5">{getRouteVia(route)}</span>
+                )}
               </div>
               <button
                 type="button"
@@ -130,14 +134,14 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900">{oh.hub.shortName}</span>
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                {oh.fromRouteIds.length} → {oh.toRouteIds.length}
+                {oh.fromRouteIds.length} + {oh.toRouteIds.length}
               </span>
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               <span className="text-blue-700 font-medium">
                 {oh.fromRouteIds.map((id) => state.routes.find((r) => r.id === id)?.code).join(', ')}
               </span>
-              <span className="mx-1 text-slate-400">→</span>
+              <span className="mx-1 text-slate-400">then</span>
               <span className="text-amber-700 font-medium">
                 {oh.toRouteIds.map((id) => state.routes.find((r) => r.id === id)?.code).join(', ')}
               </span>
@@ -150,7 +154,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
         <div className="space-y-1">
           <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-blue-600" />
-            From A ({fromRoutes.length})
+            First leg ({fromRoutes.length})
           </div>
           {fromRoutes.map(({ route }) => (
             <button
@@ -166,14 +170,14 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {route.code} · {route.name}
+              {route.code} · {getRouteTitle(route)}
             </button>
           ))}
         </div>
         <div className="space-y-1">
           <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
-            To B ({toRoutes.length})
+            Second leg ({toRoutes.length})
           </div>
           {toRoutes.map(({ route }) => (
             <button
@@ -189,7 +193,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {route.code} · {route.name}
+              {route.code} · {getRouteTitle(route)}
             </button>
           ))}
         </div>

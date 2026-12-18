@@ -1,7 +1,8 @@
 ---
 id: 26-compostela-nbt
 code: "26"
-name: "Compostela – North Bus Terminal"
+origin: "Compostela"
+destination: "SM Mabolo"
 signboard: "26 COMPOSTELA / SM / NBT"
 corridor: north-highway
 vehicleTypes: ["multicab", "traditional_puj"]
@@ -13,7 +14,6 @@ fare: null
 hubs: ["compostela-plaza", "liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Compostela → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.453790, 124.012914, "Compostela Municipal Plaza"]
@@ -28,7 +28,6 @@ directions:
       - "Highway Seno Junction"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Compostela"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

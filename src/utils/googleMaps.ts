@@ -1,5 +1,6 @@
 import type { Route } from '../types.ts';
 import { escapeHtml } from './format.ts';
+import { getDirectionHeading, getRouteTitle } from './routeNaming.ts';
 
 export function googleMapsPlaceUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
@@ -36,11 +37,12 @@ export function routesToKml(routes: Route[]): string {
         const anchors = dir.routingAnchors || dir.waypoints || [];
         const pts = dir.path && dir.path.length >= 2 ? dir.path : anchors;
         const coords = pts.map(([lat, lng]) => `${lng},${lat},0`).join(' ');
-        const title = `${r.code} ${r.name} (${dirKey})`;
+        const title = `${r.code} ${getRouteTitle(r)} (${getDirectionHeading(r, dirKey)})`;
+        const descParts = [r.signboard, getDirectionHeading(r, dirKey, { includeVia: true })].filter(Boolean);
         return `
     <Placemark>
       <name>${escapeHtml(title)}</name>
-      <description>${escapeHtml(r.signboard || '')} — ${escapeHtml(dir.label || '')}</description>
+      <description>${escapeHtml(descParts.join(' · '))}</description>
       <styleUrl>#style-${escapeHtml(r.id)}</styleUrl>
       <LineString>
         <tessellate>1</tessellate>

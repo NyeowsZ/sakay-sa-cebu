@@ -1,7 +1,9 @@
 ---
 id: liloan-cansaga-sm
 code: "LILOAN-CANSAGA"
-name: "Liloan – Tayud – Cansaga Bridge – SM Mabolo"
+origin: "Liloan"
+destination: "SM Mabolo"
+via: "Cansaga Bridge"
 signboard: "LILOAN / TAYUD / CANSAGA / PARKMALL / SM"
 corridor: north-highway
 vehicleTypes: ["modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["liloan-highway", "cansaga-bridge", "parkmall-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Liloan Public Market → Tayud → Cansaga Bridge → Parkmall → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.421077, 123.998001, "New Liloan Public Market (Cebu North Rd)"]
@@ -31,7 +32,6 @@ directions:
       - "Parkmall Mandaue"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Parkmall → Cansaga Bridge → Tayud → Liloan Public Market"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

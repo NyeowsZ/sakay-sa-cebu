@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react';
-import type { AppState, TabId } from '../types.ts';
+import type { AppState } from '../types.ts';
 import { downloadKml } from '../utils/googleMaps.ts';
-
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'explore', label: 'Tap a Place' },
-  { id: 'trace', label: 'Trace A ↔ B' },
-  { id: 'directory', label: 'Routes' },
-];
 
 interface AppShellProps {
   state: AppState;
@@ -39,12 +33,12 @@ export function AppShell({
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-slate-900 tracking-tight">Sakay sa Cebu</h1>
+              <h1 className="text-sm font-bold text-slate-900 tracking-tight">{state.config.app.title}</h1>
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
                 {state.routes.length} routes
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">Carmen / Danao → Main Cebu explorer</p>
+            <p className="text-[11px] text-slate-500">{state.config.app.subtitle}</p>
           </div>
           <button
             type="button"
@@ -56,7 +50,7 @@ export function AppShell({
         </div>
 
         <nav className="px-3 pt-2 pb-1 border-b border-slate-100 flex gap-1 shrink-0 bg-slate-50/70">
-          {TABS.map((t) => {
+          {state.config.tabs.map((t) => {
             const active = state.activeTab === t.id;
             return (
               <button

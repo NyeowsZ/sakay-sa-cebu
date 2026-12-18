@@ -117,7 +117,7 @@ export function MapView({ state, onPatch, onInspectRoute }: MapViewProps) {
     map.on('click', (e: L.LeafletMouseEvent) => {
       if (latestStateRef.current.activeTab !== 'explore') return;
       onPatchRef.current({
-        selectedSpot: { lat: e.latlng.lat, lng: e.latlng.lng, label: 'Pinned map spot' },
+        selectedSpot: { lat: e.latlng.lat, lng: e.latlng.lng, label: latestStateRef.current.config.labels.pinnedSpot },
         activeRouteId: null,
       });
     });

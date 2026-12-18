@@ -1,7 +1,9 @@
 ---
 id: ceres-carmen-nbt
 code: "CERES"
-name: "Ceres Tours (Carmen – North Bus Terminal)"
+origin: "Carmen"
+destination: "SM Mabolo"
+via: "Parkmall"
 signboard: "CEBU CITY / SM / NORTH BUS TERMINAL"
 corridor: north-highway
 vehicleTypes: ["provincial_bus"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["carmen-public-market", "danao-terminal", "compostela-plaza", "liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "parkmall-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Carmen → Danao → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.591542, 124.018195, "Carmen Public Market"]
@@ -32,7 +33,6 @@ directions:
       - "Parkmall Mandaue"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Danao → Carmen"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

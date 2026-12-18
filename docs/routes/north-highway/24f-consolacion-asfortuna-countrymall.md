@@ -1,7 +1,9 @@
 ---
 id: 24f-consolacion-asfortuna-countrymall
 code: "24F"
-name: "Consolacion – Highway Seno – A.S. Fortuna – Country Mall"
+origin: "Consolacion"
+destination: "Country Mall"
+via: "A.S. Fortuna"
 signboard: "24F CONSOLACION / A.S. FORTUNA / COUNTRY MALL"
 corridor: north-highway
 vehicleTypes: ["traditional_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "as-fortuna-jmall", "banilad-country-mall"]
 directions:
   outbound:
-    label: "SM Consolacion → Highway Seno → A.S. Fortuna → Country Mall"
     osmRelationId: null
     routingAnchors:
       - [10.379256, 123.964965, "SM City Consolacion"]
@@ -27,7 +28,6 @@ directions:
       - "Banilad (Foodland)"
       - "Gaisano Country Mall"
   inbound:
-    label: "Country Mall → A.S. Fortuna → Highway Seno → SM Consolacion"
     osmRelationId: null
     routingAnchors:
       - [10.339397, 123.911598, "Gaisano Country Mall / Banilad"]
