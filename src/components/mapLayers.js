@@ -20,6 +20,84 @@ function snapLandmarkToPath(lat, lng, latlngs) {
   return bestPt ? { distMeters: Math.sqrt(bestD2), pt: bestPt } : null;
 }
 
+const OVERLAP_CELL = 0.00035; // ~39m grid at Cebu latitude
+
+function cellCoord(lat, lng) {
+  return [Math.round(lat / OVERLAP_CELL), Math.round(lng / OVERLAP_CELL)];
+}
+
+function buildMergedRuns(slots) {
+  const grid = new Map();
+  const routeIdsSeen = new Set(slots.map((s) => s.item.route.id));
+  if (routeIdsSeen.size < 2) return [];
+
+  for (const s of slots) {
+    const rid = s.item.route.id;
+    for (const [lat, lng] of s.rawLatLngs) {
+      const [r, c] = cellCoord(lat, lng);
+      const key = `${r}:${c}`;
+      let set = grid.get(key);
+      if (!set) { set = new Set(); grid.set(key, set); }
+      set.add(rid);
+    }
+  }
+
+  const isSharedCell = (r, c) => {
+    const routes = new Set();
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const set = grid.get(`${r + dr}:${c + dc}`);
+        if (!set) continue;
+        for (const id of set) {
+          routes.add(id);
+          if (routes.size >= 2) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const claimed = new Set();
+  const isClaimed = (r, c) => claimed.has(`${r}:${c}`);
+  const claimCell = (r, c) => {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        claimed.add(`${r + dr}:${c + dc}`);
+      }
+    }
+  };
+
+  const runs = [];
+  for (const s of slots) {
+    const pts = s.rawLatLngs;
+    let current = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [lat, lng] = pts[i];
+      const [r, c] = cellCoord(lat, lng);
+      if (isSharedCell(r, c) && !isClaimed(r, c)) {
+        current.push(pts[i]);
+      } else {
+        if (current.length >= 2) {
+          runs.push(current);
+          for (const [pLat, pLng] of current) {
+            const [pr, pc] = cellCoord(pLat, pLng);
+            claimCell(pr, pc);
+          }
+        }
+        current = [];
+      }
+    }
+    if (current.length >= 2) {
+      runs.push(current);
+      for (const [pLat, pLng] of current) {
+        const [pr, pc] = cellCoord(pLat, pLng);
+        claimCell(pr, pc);
+      }
+    }
+  }
+  return runs;
+}
+
 export function buildRenderSpec(state) {
   const routesToDraw = [];
   let overlapHubs = [];
@@ -93,7 +171,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         : anchors.map(([lat, lng]) => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
-      drawnMeta.push({ code: route.code, latlngs: rawLatLngs });
+      drawnMeta.push({ id: route.id, code: route.code, latlngs: rawLatLngs });
       slots.push({ item, dirKey, dir, anchors, rawLatLngs, isFirstDir: dirKey === entries[0][0] });
     }
   }
@@ -157,6 +235,51 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
             .addTo(markerLayer);
         }
       }
+    }
+  }
+
+  if (!hasSpotlight) {
+    const mergedRuns = buildMergedRuns(slots);
+    const hitRoutesAt = (lat, lng) => drawnMeta.filter((m) => {
+      const h = snapLandmarkToPath(lat, lng, m.latlngs);
+      return h && h.distMeters <= 140;
+    });
+    for (const run of mergedRuns) {
+      L.polyline(run, {
+        color: '#ffffff',
+        weight: 12,
+        opacity: 0.78,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(routeLayer);
+      const trunk = L.polyline(run, {
+        color: '#334155',
+        weight: 8,
+        opacity: 0.92,
+        lineCap: 'round',
+        lineJoin: 'round',
+      });
+      trunk.bindTooltip('Shared corridor', { sticky: true });
+      trunk.on('mousemove', (e) => {
+        const codes = [...new Set(hitRoutesAt(e.latlng.lat, e.latlng.lng).map((m) => m.code))];
+        trunk.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}` : 'Shared corridor');
+      });
+      trunk.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
+        if (hits.length > 0) onInspect(hits[0].id);
+      });
+      trunk.addTo(routeLayer);
+      L.polyline(run, {
+        color: '#ffffff',
+        weight: 2,
+        opacity: 0.55,
+        dashArray: '4 24',
+        lineCap: 'round',
+        interactive: false,
+        className: 'route-flow',
+      }).addTo(routeLayer);
     }
   }
 
