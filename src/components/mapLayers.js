@@ -28,15 +28,15 @@ export function buildRenderSpec(state) {
     const trace = compareTrace(state.routes, state.hubs, state.traceFrom, state.traceTo, state.radiusMeters, state.vehicleFilter);
     overlapHubs = trace.overlapHubs;
     for (const d of trace.directRoutes) {
-      routesToDraw.push({ route: d.route, color: '#10b981', weight: 5, opacity: 0.92, role: 'Direct' });
+      routesToDraw.push({ route: d.route, color: '#10b981', weight: 4.5, opacity: 0.9, role: 'Direct' });
     }
     for (const m of trace.fromRoutes) {
       if (state.tracePair && state.tracePair.fromRouteId && state.tracePair.fromRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4.5, opacity: 0.85, role: 'From A' });
+      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4, opacity: 0.85, role: 'From A' });
     }
     for (const m of trace.toRoutes) {
       if (state.tracePair && state.tracePair.toRouteId && state.tracePair.toRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4.5, opacity: 0.85, role: 'To B', dashArray: '6 4' });
+      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4, opacity: 0.85, role: 'To B', dashArray: '6 4' });
     }
   } else {
     const shownIds = new Set([...state.pinnedRouteIds]);
@@ -46,7 +46,7 @@ export function buildRenderSpec(state) {
     if (state.activeTab === 'explore' && state.selectedSpot && shownIds.size === 0) {
       const passing = findPassingRoutes(state.routes, state.selectedSpot, state.radiusMeters, state.vehicleFilter);
       for (const m of passing) {
-        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.72, role: 'Passing' });
+        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.78, role: 'Passing' });
       }
     } else {
       for (const id of shownIds) {
@@ -56,8 +56,8 @@ export function buildRenderSpec(state) {
         routesToDraw.push({
           route,
           color: route.color,
-          weight: emphasized ? 5.5 : 4,
-          opacity: emphasized ? 0.95 : 0.8,
+          weight: emphasized ? 5 : 3.8,
+          opacity: emphasized ? 0.96 : 0.82,
           role: 'Pinned',
         });
       }
@@ -67,16 +67,37 @@ export function buildRenderSpec(state) {
   return { routesToDraw, overlapHubs };
 }
 
-export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect) {
+function buildRouteCardsHtml(routes) {
+  const unique = [];
+  const seen = new Set();
+  for (const r of routes) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    unique.push(r);
+  }
+  unique.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  return `<div class="route-hover-stack">${unique.map((r) => `
+    <div class="route-hover-card">
+      <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
+      <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+    </div>`).join('')}</div>`;
+}
+
+export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
   routeLayer.clearLayers();
   markerLayer.clearLayers();
   const { routesToDraw, overlapHubs } = buildRenderSpec(state);
+
+  const zoom = map ? map.getZoom() : 12;
+  const zScale = Math.max(0, Math.min(1, (zoom - 10) / 5));
+  const widthCap = 3.2 + zScale * 2.4;
 
   const focusId = state.hoveredRouteId || state.activeRouteId;
   const hasSpotlight = Boolean(focusId && routesToDraw.length > 1 && routesToDraw.some((r) => r.route.id === focusId));
   const ordered = hasSpotlight
     ? [...routesToDraw.filter((r) => r.route.id !== focusId), ...routesToDraw.filter((r) => r.route.id === focusId)]
     : routesToDraw;
+
   const allPoints = [];
   const drawnMeta = [];
   const slots = [];
@@ -93,7 +114,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         : anchors.map(([lat, lng]) => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
-      drawnMeta.push({ code: route.code, latlngs: rawLatLngs });
+      drawnMeta.push({ id: route.id, code: route.code, name: route.name, color: item.color, latlngs: rawLatLngs });
       slots.push({ item, dirKey, dir, anchors, rawLatLngs, isFirstDir: dirKey === entries[0][0] });
     }
   }
@@ -104,24 +125,38 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     const isFocused = focusId === route.id;
     const isDimmed = hasSpotlight && !isFocused;
     const isInspected = state.activeRouteId === route.id;
-    const strokeW = isFocused ? weight + 1 : weight;
+    const baseW = Math.min(widthCap, weight);
+    const strokeW = isFocused ? baseW + 1.2 : baseW;
+
+    // Soft white halo only behind the focused route so it lifts cleanly off the map
+    if (isFocused) {
+      L.polyline(latlngs, {
+        color: '#ffffff',
+        weight: strokeW + 3.5,
+        opacity: 0.9,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(routeLayer);
+    }
 
     const line = L.polyline(latlngs, {
       color,
       weight: strokeW,
-      opacity: isDimmed ? 0.18 : (isFocused ? 0.96 : opacity),
-      dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '5 5' : undefined),
+      opacity: isDimmed ? 0.14 : (isFocused ? 0.98 : opacity),
+      lineCap: 'round',
+      lineJoin: 'round',
+      dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '6 5' : undefined),
     });
-    const baseTip = `${escapeHtml(route.code)} · ${escapeHtml(dir.label || dirKey)}`;
-    line.bindTooltip(baseTip, { sticky: true });
+
+    const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
+    line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
     line.on('mousemove', (e) => {
-      const codes = [...new Set(drawnMeta
-        .filter((m) => {
-          const h = snapLandmarkToPath(e.latlng.lat, e.latlng.lng, m.latlngs);
-          return h && h.distMeters <= 140;
-        })
-        .map((m) => m.code))];
-      line.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}` : baseTip);
+      const hits = drawnMeta.filter((m) => {
+        const h = snapLandmarkToPath(e.latlng.lat, e.latlng.lng, m.latlngs);
+        return h && h.distMeters <= 140;
+      });
+      line.setTooltipContent(hits.length > 0 ? buildRouteCardsHtml(hits) : baseCard);
     });
     line.on('click', (e) => {
       L.DomEvent.stopPropagation(e);
@@ -129,12 +164,13 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     });
     line.addTo(routeLayer);
 
+    // Crisp minimalist single-dash directional pulse (both directions animate when visible)
     if (!isDimmed) {
       L.polyline(latlngs, {
         color: '#ffffff',
-        weight: Math.max(1.2, strokeW - 1.8),
-        opacity: isInspected ? 0.8 : 0.48,
-        dashArray: '4 24',
+        weight: Math.max(1.5, strokeW * 0.56),
+        opacity: isInspected || isFocused ? 0.95 : 0.78,
+        dashArray: '5 23',
         lineCap: 'round',
         interactive: false,
         className: dirKey === 'inbound' ? 'route-flow-in' : 'route-flow',
