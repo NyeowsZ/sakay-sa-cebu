@@ -1,7 +1,26 @@
+import type { AnchorTuple, LatLngTuple } from '../types.ts';
+
 const EARTH_RADIUS_M = 6371000;
 const DEG_TO_RAD = Math.PI / 180;
 
-export function haversineMeters(lat1, lng1, lat2, lng2) {
+export type CoordPoint = LatLngTuple | AnchorTuple;
+
+export interface SegmentInfo {
+  distanceMeters: number;
+  snappedLat: number;
+  snappedLng: number;
+  t: number;
+}
+
+export interface PolylineInfo {
+  distanceMeters: number;
+  snappedLat: number;
+  snappedLng: number;
+  segmentIndex: number;
+  nearestWaypoint: CoordPoint;
+}
+
+export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const dLat = (lat2 - lat1) * DEG_TO_RAD;
   const dLng = (lng2 - lng1) * DEG_TO_RAD;
   const a =
@@ -10,7 +29,7 @@ export function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function pointToSegmentInfo(lat, lng, wp1, wp2) {
+export function pointToSegmentInfo(lat: number, lng: number, wp1: CoordPoint, wp2: CoordPoint): SegmentInfo {
   const [lat1, lng1] = wp1;
   const [lat2, lng2] = wp2;
   const cosLat = Math.cos(((lat1 + lat2) / 2) * DEG_TO_RAD);
@@ -32,9 +51,9 @@ export function pointToSegmentInfo(lat, lng, wp1, wp2) {
   return { distanceMeters, snappedLat, snappedLng, t };
 }
 
-export function pointToPolylineInfo(lat, lng, waypoints = []) {
+export function pointToPolylineInfo(lat: number, lng: number, waypoints: CoordPoint[] = []): PolylineInfo | null {
   if (!waypoints.length) return null;
-  let best = {
+  let best: PolylineInfo = {
     distanceMeters: Infinity,
     snappedLat: waypoints[0][0],
     snappedLng: waypoints[0][1],

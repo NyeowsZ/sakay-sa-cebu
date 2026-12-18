@@ -1,28 +1,62 @@
-import { findPassingRoutes, compareTrace } from '../engine/traceMatcher.js';
-import { escapeHtml } from '../utils/dom.js';
+import L from 'leaflet';
+import type { AnchorTuple, AppState, LatLngTuple, OverlapHub, Route, RouteDirection } from '../types.ts';
+import { findPassingRoutes, compareTrace } from '../engine/traceMatcher.ts';
+import { escapeHtml } from '../utils/format.ts';
 
-function snapLandmarkToPath(lat, lng, latlngs) {
+interface DrawSpecItem {
+  route: Route;
+  color: string;
+  weight: number;
+  opacity: number;
+  role: string;
+  dashArray?: string;
+}
+
+interface HoverRouteMeta {
+  id: string;
+  code: string;
+  name: string;
+  color: string;
+  latlngs: LatLngTuple[];
+}
+
+interface DrawSlot {
+  item: DrawSpecItem;
+  dirKey: string;
+  dir: RouteDirection;
+  anchors: AnchorTuple[];
+  rawLatLngs: LatLngTuple[];
+  isFirstDir: boolean;
+}
+
+function snapLandmarkToPath(lat: number, lng: number, latlngs: LatLngTuple[]): { distMeters: number; pt: LatLngTuple } | null {
   let bestD2 = Infinity;
-  let bestPt = null;
+  let bestPt: LatLngTuple | null = null;
   for (let i = 0; i < latlngs.length - 1; i++) {
     const [aLat, aLng] = latlngs[i];
     const [bLat, bLng] = latlngs[i + 1];
     const dx = bLng - aLng;
     const dy = bLat - aLat;
-    const t = dx === 0 && dy === 0 ? 0 : Math.max(0, Math.min(1, ((lng - aLng) * dx + (lat - aLat) * dy) / (dx * dx + dy * dy)));
+    const t =
+      dx === 0 && dy === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((lng - aLng) * dx + (lat - aLat) * dy) / (dx * dx + dy * dy)));
     const pLat = aLat + t * dy;
     const pLng = aLng + t * dx;
     const dLat = (lat - pLat) * 111320;
     const dLng = (lng - pLng) * 109500;
     const d2 = dLat * dLat + dLng * dLng;
-    if (d2 < bestD2) { bestD2 = d2; bestPt = [pLat, pLng]; }
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestPt = [pLat, pLng];
+    }
   }
   return bestPt ? { distMeters: Math.sqrt(bestD2), pt: bestPt } : null;
 }
 
-export function buildRenderSpec(state) {
-  const routesToDraw = [];
-  let overlapHubs = [];
+export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]; overlapHubs: OverlapHub[] } {
+  const routesToDraw: DrawSpecItem[] = [];
+  let overlapHubs: OverlapHub[] = [];
 
   if (state.activeTab === 'trace' && state.traceFrom && state.traceTo) {
     const trace = compareTrace(state.routes, state.hubs, state.traceFrom, state.traceTo, state.radiusMeters, state.vehicleFilter);
@@ -67,28 +101,38 @@ export function buildRenderSpec(state) {
   return { routesToDraw, overlapHubs };
 }
 
-function buildRouteCardsHtml(routes) {
-  const unique = [];
-  const seen = new Set();
+function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: string; color: string }>): string {
+  const unique: Array<{ id: string; code: string; name: string; color: string }> = [];
+  const seen = new Set<string>();
   for (const r of routes) {
     if (seen.has(r.id)) continue;
     seen.add(r.id);
     unique.push(r);
   }
   unique.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  return `<div class="route-hover-stack">${unique.map((r) => `
+  return `<div class="route-hover-stack">${unique
+    .map(
+      (r) => `
     <div class="route-hover-card">
       <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
       <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
-    </div>`).join('')}</div>`;
+    </div>`
+    )
+    .join('')}</div>`;
 }
 
-export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
+export function drawRoutesAndMarkers(
+  routeLayer: L.LayerGroup,
+  markerLayer: L.LayerGroup,
+  state: AppState,
+  onInspect: (routeId: string) => void,
+  map: L.Map
+): LatLngTuple[] {
   routeLayer.clearLayers();
   markerLayer.clearLayers();
   const { routesToDraw, overlapHubs } = buildRenderSpec(state);
 
-  const zoom = map ? map.getZoom() : 12;
+  const zoom = map.getZoom();
   const zScale = Math.max(0, Math.min(1, (zoom - 10) / 5));
   const widthCap = 3.2 + zScale * 2.4;
 
@@ -98,9 +142,10 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     ? [...routesToDraw.filter((r) => r.route.id !== focusId), ...routesToDraw.filter((r) => r.route.id === focusId)]
     : routesToDraw;
 
-  const allPoints = [];
-  const drawnMeta = [];
-  const slots = [];
+  const allPoints: LatLngTuple[] = [];
+  const drawnMeta: HoverRouteMeta[] = [];
+  const slots: DrawSlot[] = [];
+
   for (const item of ordered) {
     const { route } = item;
     const isInspected = state.activeRouteId === route.id;
@@ -109,9 +154,8 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       .sort(([a], [b]) => (a === 'outbound' ? -1 : b === 'outbound' ? 1 : 0));
     for (const [dirKey, dir] of entries) {
       const anchors = dir.routingAnchors || dir.waypoints || [];
-      const rawLatLngs = dir.path && dir.path.length >= 2
-        ? dir.path
-        : anchors.map(([lat, lng]) => [lat, lng]);
+      const rawLatLngs: LatLngTuple[] =
+        dir.path && dir.path.length >= 2 ? dir.path : anchors.map(([lat, lng]): LatLngTuple => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
       drawnMeta.push({ id: route.id, code: route.code, name: route.name, color: item.color, latlngs: rawLatLngs });
@@ -119,8 +163,8 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     }
   }
 
-  for (let s = 0; s < slots.length; s++) {
-    const { item, dirKey, dir, anchors, rawLatLngs: latlngs, isFirstDir } = slots[s];
+  for (const slot of slots) {
+    const { item, dirKey, dir, anchors, rawLatLngs: latlngs, isFirstDir } = slot;
     const { route, color, weight, opacity, dashArray } = item;
     const isFocused = focusId === route.id;
     const isDimmed = hasSpotlight && !isFocused;
@@ -128,7 +172,6 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     const baseW = Math.min(widthCap, weight);
     const strokeW = isFocused ? baseW + 1.2 : baseW;
 
-    // Soft white halo only behind the focused route so it lifts cleanly off the map
     if (isFocused) {
       L.polyline(latlngs, {
         color: '#ffffff',
@@ -143,7 +186,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     const line = L.polyline(latlngs, {
       color,
       weight: strokeW,
-      opacity: isDimmed ? 0.14 : (isFocused ? 0.98 : opacity),
+      opacity: isDimmed ? 0.14 : isFocused ? 0.98 : opacity,
       lineCap: 'round',
       lineJoin: 'round',
       dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '6 5' : undefined),
@@ -151,20 +194,19 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
 
     const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
     line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
-    line.on('mousemove', (e) => {
+    line.on('mousemove', (e: L.LeafletMouseEvent) => {
       const hits = drawnMeta.filter((m) => {
         const h = snapLandmarkToPath(e.latlng.lat, e.latlng.lng, m.latlngs);
         return h && h.distMeters <= 140;
       });
       line.setTooltipContent(hits.length > 0 ? buildRouteCardsHtml(hits) : baseCard);
     });
-    line.on('click', (e) => {
+    line.on('click', (e: L.LeafletMouseEvent) => {
       L.DomEvent.stopPropagation(e);
       onInspect(route.id);
     });
     line.addTo(routeLayer);
 
-    // Crisp minimalist single-dash directional pulse (both directions animate when visible)
     if (!isDimmed) {
       L.polyline(latlngs, {
         color: '#ffffff',
@@ -181,15 +223,30 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       const startLabel = dir.landmarks?.[0] || anchors[0]?.[2] || '';
       const endLabel = dir.landmarks?.[dir.landmarks.length - 1] || anchors[anchors.length - 1]?.[2] || '';
       L.circleMarker(latlngs[0], { pane: 'dotsPane', radius: 6, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 })
-        .bindTooltip(`Start: ${escapeHtml(startLabel)}`).addTo(markerLayer);
+        .bindTooltip(`Start: ${escapeHtml(startLabel)}`)
+        .addTo(markerLayer);
       L.circleMarker(latlngs[latlngs.length - 1], { pane: 'dotsPane', radius: 6, color: '#fff', weight: 2, fillColor: '#e11d48', fillOpacity: 1 })
-        .bindTooltip(`End: ${escapeHtml(endLabel)}`).addTo(markerLayer);
+        .bindTooltip(`End: ${escapeHtml(endLabel)}`)
+        .addTo(markerLayer);
       if (isFirstDir) {
         for (const lm of state.landmarks || []) {
           const hit = snapLandmarkToPath(lm.lat, lm.lng, latlngs);
           if (!hit || hit.distMeters > 450) continue;
-          L.circleMarker(hit.pt, { pane: 'dotsPane', radius: 3.5, color: '#ffffff', weight: 1.5, fillColor: color, fillOpacity: 0.95, interactive: false })
-            .bindTooltip(escapeHtml(lm.name), { permanent: true, direction: 'right', offset: [6, 0], className: 'landmark-pill' })
+          L.circleMarker(hit.pt, {
+            pane: 'dotsPane',
+            radius: 3.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: color,
+            fillOpacity: 0.95,
+            interactive: false,
+          })
+            .bindTooltip(escapeHtml(lm.name), {
+              permanent: true,
+              direction: 'right',
+              offset: [6, 0],
+              className: 'landmark-pill',
+            })
             .addTo(markerLayer);
         }
       }
@@ -205,5 +262,6 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     });
     L.marker([oh.hub.lat, oh.hub.lng], { icon: ring, interactive: false }).addTo(markerLayer);
   }
+
   return allPoints;
 }

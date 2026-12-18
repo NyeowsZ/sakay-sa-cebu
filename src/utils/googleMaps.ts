@@ -1,18 +1,15 @@
-import { escapeHtml } from './dom.js';
+import type { Route } from '../types.ts';
+import { escapeHtml } from './format.ts';
 
-export function googleMapsPlaceUrl(lat, lng) {
+export function googleMapsPlaceUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }
 
-export function googleStreetViewUrl(lat, lng) {
+export function googleStreetViewUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
 }
 
-export function googleWalkingUrl(latA, lngA, latB, lngB) {
-  return `https://www.google.com/maps/dir/?api=1&origin=${latA},${lngA}&destination=${latB},${lngB}&travelmode=walking`;
-}
-
-function hexToKmlColor(hex = '#2563eb') {
+function hexToKmlColor(hex = '#2563eb'): string {
   const clean = hex.replace('#', '').padEnd(6, '0');
   const r = clean.slice(0, 2);
   const g = clean.slice(2, 4);
@@ -20,15 +17,17 @@ function hexToKmlColor(hex = '#2563eb') {
   return `ff${b}${g}${r}`;
 }
 
-export function routesToKml(routes) {
+export function routesToKml(routes: Route[]): string {
   const styles = routes
-    .map((r) => `
+    .map(
+      (r) => `
     <Style id="style-${escapeHtml(r.id)}">
       <LineStyle>
         <color>${hexToKmlColor(r.color)}</color>
         <width>4</width>
       </LineStyle>
-    </Style>`)
+    </Style>`
+    )
     .join('');
 
   const placemarks = routes
@@ -36,9 +35,7 @@ export function routesToKml(routes) {
       Object.entries(r.directions || {}).map(([dirKey, dir]) => {
         const anchors = dir.routingAnchors || dir.waypoints || [];
         const pts = dir.path && dir.path.length >= 2 ? dir.path : anchors;
-        const coords = pts
-          .map(([lat, lng]) => `${lng},${lat},0`)
-          .join(' ');
+        const coords = pts.map(([lat, lng]) => `${lng},${lat},0`).join(' ');
         const title = `${r.code} ${r.name} (${dirKey})`;
         return `
     <Placemark>
@@ -62,7 +59,7 @@ export function routesToKml(routes) {
 </kml>`;
 }
 
-export function downloadKml(routes, filename = 'sakay-sa-cebu-routes.kml') {
+export function downloadKml(routes: Route[], filename = 'sakay-sa-cebu-routes.kml'): void {
   if (!routes || !routes.length) return;
   const kml = routesToKml(routes);
   const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
