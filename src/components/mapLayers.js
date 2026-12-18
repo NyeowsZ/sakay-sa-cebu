@@ -20,10 +20,69 @@ function snapLandmarkToPath(lat, lng, latlngs) {
   return bestPt ? { distMeters: Math.sqrt(bestD2), pt: bestPt } : null;
 }
 
-const OVERLAP_CELL = 0.00035; // ~39m grid at Cebu latitude
+const LAT_M = 111320;
+const LNG_M = 109500;
+const OVERLAP_CELL = 0.0005; // ~55m grid cell at Cebu latitude (covers MATCH_DIST & CLAIM_DIST)
+const SAMPLE_STEP_M = 35;    // Guarantee overlapping segments never miss each other
+const MATCH_DIST_M = 48;     // Catch opposite carriageways of divided highways
+const MATCH_DIST2 = MATCH_DIST_M * MATCH_DIST_M;
+const CLAIM_DIST2 = 52 * 52;
+const MIN_RUN_LEN_M = 55;    // Skip brief crossroad intersections
 
 function cellCoord(lat, lng) {
   return [Math.round(lat / OVERLAP_CELL), Math.round(lng / OVERLAP_CELL)];
+}
+
+function dist2Meters(aLat, aLng, bLat, bLng) {
+  const dy = (aLat - bLat) * LAT_M;
+  const dx = (aLng - bLng) * LNG_M;
+  return dx * dx + dy * dy;
+}
+
+function densifyPath(latlngs, stepM = SAMPLE_STEP_M) {
+  if (latlngs.length < 2) return latlngs;
+  const out = [latlngs[0]];
+  for (let i = 1; i < latlngs.length; i++) {
+    const [aLat, aLng] = latlngs[i - 1];
+    const [bLat, bLng] = latlngs[i];
+    const len = Math.sqrt(dist2Meters(aLat, aLng, bLat, bLng));
+    const steps = Math.max(1, Math.ceil(len / stepM));
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      out.push([aLat + (bLat - aLat) * t, aLng + (bLng - aLng) * t]);
+    }
+  }
+  return out;
+}
+
+function simplifyRun(pts, tolM = 1.8) {
+  if (pts.length <= 2) return pts;
+  const tol2 = tolM * tolM;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = out[out.length - 1];
+    const cur = pts[i];
+    const next = pts[i + 1];
+    const abx = (next[1] - prev[1]) * LNG_M;
+    const aby = (next[0] - prev[0]) * LAT_M;
+    const apx = (cur[1] - prev[1]) * LNG_M;
+    const apy = (cur[0] - prev[0]) * LAT_M;
+    const ab2 = abx * abx + aby * aby;
+    const t = ab2 === 0 ? 0 : Math.max(0, Math.min(1, (apx * abx + apy * aby) / ab2));
+    const dx = apx - abx * t;
+    const dy = apy - aby * t;
+    if (dx * dx + dy * dy > tol2) out.push(cur);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function pathLengthMeters(pts) {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    len += Math.sqrt(dist2Meters(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+  }
+  return len;
 }
 
 function offsetPathPx(map, latlngs, offsetPx) {
@@ -72,36 +131,52 @@ function offsetPathPx(map, latlngs, offsetPx) {
   return out;
 }
 
+let cachedMergedKey = '';
+let cachedMergedRuns = [];
+
 function buildMergedRuns(slots) {
-  const grid = new Map();
   const routeIdsSeen = new Set(slots.map((s) => s.item.route.id));
   if (routeIdsSeen.size < 2) return [];
 
+  const cacheKey = slots.map((s) => `${s.item.route.id}:${s.dirKey}:${s.item.color}:${s.rawLatLngs.length}`).join('|');
+  if (cacheKey === cachedMergedKey) return cachedMergedRuns;
+
+  const grid = new Map();
   const routeMeta = new Map();
+  const denseSlots = [];
+
   for (const s of slots) {
     const rid = s.item.route.id;
     if (!routeMeta.has(rid)) {
       routeMeta.set(rid, { id: rid, code: s.item.route.code, name: s.item.route.name, color: s.item.color });
     }
-    for (const [lat, lng] of s.rawLatLngs) {
+    const densePts = densifyPath(s.rawLatLngs);
+    denseSlots.push({ rid, dirKey: s.dirKey, pts: densePts });
+    for (let i = 0; i < densePts.length; i++) {
+      const [lat, lng] = densePts[i];
       const [r, c] = cellCoord(lat, lng);
       const key = `${r}:${c}`;
-      let cell = grid.get(key);
-      if (!cell) { cell = { routes: new Set(), dirs: new Set() }; grid.set(key, cell); }
-      cell.routes.add(rid);
-      cell.dirs.add(s.dirKey);
+      let list = grid.get(key);
+      if (!list) { list = []; grid.set(key, list); }
+      list.push([lat, lng, rid, s.dirKey]);
     }
   }
 
-  const getCellInfo = (r, c) => {
+  const getPointInfo = (lat, lng) => {
+    const [r, c] = cellCoord(lat, lng);
     const routes = new Set();
     const dirs = new Set();
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
-        const cell = grid.get(`${r + dr}:${c + dc}`);
-        if (!cell) continue;
-        for (const id of cell.routes) routes.add(id);
-        for (const d of cell.dirs) dirs.add(d);
+        const list = grid.get(`${r + dr}:${c + dc}`);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const pt = list[k];
+          if (dist2Meters(lat, lng, pt[0], pt[1]) <= MATCH_DIST2) {
+            routes.add(pt[2]);
+            dirs.add(pt[3]);
+          }
+        }
       }
     }
     if (routes.size < 2) return null;
@@ -114,34 +189,57 @@ function buildMergedRuns(slots) {
     return { sig, colors, routes: sortedRoutes, dirs };
   };
 
-  const claimed = new Set();
-  const isClaimed = (r, c) => claimed.has(`${r}:${c}`);
-  const claimCell = (r, c) => {
+  // Exact radius spatial claim grid — committed PER SLOT so splits never punch holes in themselves
+  const claimedGrid = new Map();
+  const isClaimed = (lat, lng) => {
+    const [r, c] = cellCoord(lat, lng);
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
-        claimed.add(`${r + dr}:${c + dc}`);
+        const list = claimedGrid.get(`${r + dr}:${c + dc}`);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          if (dist2Meters(lat, lng, list[k][0], list[k][1]) <= CLAIM_DIST2) return true;
+        }
       }
+    }
+    return false;
+  };
+  const addClaimed = (pts) => {
+    for (let i = 0; i < pts.length; i++) {
+      const [lat, lng] = pts[i];
+      const [r, c] = cellCoord(lat, lng);
+      const key = `${r}:${c}`;
+      let list = claimedGrid.get(key);
+      if (!list) { list = []; claimedGrid.set(key, list); }
+      list.push([lat, lng]);
     }
   };
 
   const runs = [];
-  const flushRun = (pts, meta) => {
-    if (pts.length < 2 || !meta) return;
-    runs.push({ pts, colors: meta.colors, routes: meta.routes, hasOut: meta.hasOut, hasIn: meta.hasIn });
-    for (const [pLat, pLng] of pts) {
-      const [pr, pc] = cellCoord(pLat, pLng);
-      claimCell(pr, pc);
-    }
-  };
-
-  for (const s of slots) {
-    const pts = s.rawLatLngs;
+  for (const ds of denseSlots) {
+    const pts = ds.pts;
+    const slotClaims = [];
     let current = [];
     let meta = null;
+
+    const flushRun = () => {
+      if (current.length >= 2 && meta && pathLengthMeters(current) >= MIN_RUN_LEN_M) {
+        runs.push({ pts: simplifyRun(current), colors: meta.colors, routes: meta.routes, hasOut: meta.hasOut, hasIn: meta.hasIn });
+        slotClaims.push(current);
+      }
+      current = [];
+    };
+
     for (let i = 0; i < pts.length; i++) {
       const [lat, lng] = pts[i];
-      const [r, c] = cellCoord(lat, lng);
-      const info = !isClaimed(r, c) ? getCellInfo(r, c) : null;
+      if (isClaimed(lat, lng)) {
+        // Bridge endpoint into current run so adjacent segments stay visually connected
+        if (meta && current.length >= 1) current.push(pts[i]);
+        flushRun();
+        meta = null;
+        continue;
+      }
+      const info = getPointInfo(lat, lng);
       if (info) {
         if (!meta) {
           meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
@@ -151,20 +249,23 @@ function buildMergedRuns(slots) {
           meta.hasIn = meta.hasIn || info.dirs.has('inbound');
           current.push(pts[i]);
         } else {
-          // Bridge seamlessly to the new corridor set so there is no blank gap
+          // Bridge seamlessly to the next route set with zero gap
           current.push(pts[i]);
-          flushRun(current, meta);
+          flushRun();
           meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
           current = [pts[i]];
         }
       } else {
-        flushRun(current, meta);
-        current = [];
+        flushRun();
         meta = null;
       }
     }
-    flushRun(current, meta);
+    flushRun();
+    for (const seg of slotClaims) addClaimed(seg);
   }
+
+  cachedMergedKey = cacheKey;
+  cachedMergedRuns = runs;
   return runs;
 }
 
