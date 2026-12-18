@@ -12,10 +12,15 @@ body {
 .leaflet-container img.leaflet-tile {
   width: 257px !important;
   height: 257px !important;
+  mix-blend-mode: normal !important;
 }
 
 .map-clean-tiles .leaflet-tile-pane {
   filter: saturate(0.55) contrast(0.96) brightness(1.03);
+}
+
+.map-clean-tiles .leaflet-tile {
+  filter: none;
 }
 
 .custom-scroll::-webkit-scrollbar {
