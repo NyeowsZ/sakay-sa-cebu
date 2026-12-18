@@ -31,14 +31,16 @@ export function AppShell({
           state.mobileSheetOpen ? 'h-[58vh]' : 'h-12'
         } shrink-0 bg-white border-t md:border-t-0 md:border-r border-slate-200/80 flex flex-col z-20 shadow-lg md:shadow-none transition-all duration-200`}
       >
-        <div className="px-4 h-12 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h1 className="text-[14px] font-semibold text-slate-900 tracking-tight truncate">
-              {state.config.app.title}
-            </h1>
-            <span className="text-[11px] text-slate-400 shrink-0">
-              {state.routes.length} {TERMINOLOGY.fields.routesUnit}
-            </span>
+        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <div className="flex items-center gap-2">
+              <img src="/logo.svg" alt="" width={22} height={22} className="w-[22px] h-[22px] shrink-0" />
+              <h1 className="text-sm font-bold text-slate-900 tracking-tight">{state.config.app.title}</h1>
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                {state.routes.length} {TERMINOLOGY.fields.routesUnit}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500">{state.config.app.subtitle}</p>
           </div>
           <button
             type="button"
