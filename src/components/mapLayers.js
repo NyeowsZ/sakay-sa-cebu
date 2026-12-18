@@ -181,6 +181,21 @@ export function buildRenderSpec(state) {
   return { routesToDraw, overlapHubs };
 }
 
+function buildRouteCardsHtml(routes) {
+  const unique = [];
+  const seen = new Set();
+  for (const r of routes) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    unique.push(r);
+  }
+  return `<div class="route-hover-stack">${unique.map((r) => `
+    <div class="route-hover-card">
+      <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
+      <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+    </div>`).join('')}</div>`;
+}
+
 export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
   routeLayer.clearLayers();
   markerLayer.clearLayers();
@@ -207,7 +222,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         : anchors.map(([lat, lng]) => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
-      drawnMeta.push({ id: route.id, code: route.code, latlngs: rawLatLngs });
+      drawnMeta.push({ id: route.id, code: route.code, name: route.name, color: item.color, latlngs: rawLatLngs });
       slots.push({ item, dirKey, dir, anchors, rawLatLngs, isFirstDir: dirKey === entries[0][0] });
     }
   }
@@ -226,16 +241,14 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       opacity: isDimmed ? 0.18 : (isFocused ? 0.96 : opacity),
       dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '5 5' : undefined),
     });
-    const baseTip = `${escapeHtml(route.code)} · ${escapeHtml(dir.label || dirKey)}`;
-    line.bindTooltip(baseTip, { sticky: true });
+    const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
+    line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
     line.on('mousemove', (e) => {
-      const codes = [...new Set(drawnMeta
-        .filter((m) => {
-          const h = snapLandmarkToPath(e.latlng.lat, e.latlng.lng, m.latlngs);
-          return h && h.distMeters <= 140;
-        })
-        .map((m) => m.code))];
-      line.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}` : baseTip);
+      const hits = drawnMeta.filter((m) => {
+        const h = snapLandmarkToPath(e.latlng.lat, e.latlng.lng, m.latlngs);
+        return h && h.distMeters <= 140;
+      });
+      line.setTooltipContent(hits.length > 0 ? buildRouteCardsHtml(hits) : baseCard);
     });
     line.on('click', (e) => {
       L.DomEvent.stopPropagation(e);
@@ -351,11 +364,10 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         lineCap: 'round',
         lineJoin: 'round',
       });
-      hitLine.bindTooltip('Shared corridor', { sticky: true });
+      hitLine.bindTooltip('Shared corridor', { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
       hitLine.on('mousemove', (e) => {
-        const codes = [...new Set(hitRoutesAt(e.latlng.lat, e.latlng.lng).map((m) => m.code))];
-        const dirNote = hasBothDirs ? ' · 2-way' : '';
-        hitLine.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}${dirNote}` : 'Shared corridor');
+        const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
+        if (hits.length > 0) hitLine.setTooltipContent(buildRouteCardsHtml(hits));
       });
       hitLine.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
