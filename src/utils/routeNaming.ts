@@ -1,4 +1,5 @@
 import type { Route } from '../types.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 export function getRouteTitle(route: Route): string {
   if (route.origin && route.destination) {
@@ -8,7 +9,7 @@ export function getRouteTitle(route: Route): string {
 }
 
 export function getRouteVia(route: Route): string {
-  return route.via ? `via ${route.via}` : '';
+  return route.via ? `${TERMINOLOGY.direction.viaPrefix}${route.via}` : '';
 }
 
 export function getRouteFullLabel(route: Route): string {
@@ -24,7 +25,7 @@ export function getDirectionTarget(route: Route, dirKey: string): string {
 }
 
 export function getDirectionShortToggle(route: Route, dirKey: string): string {
-  return `To ${getDirectionTarget(route, dirKey)}`;
+  return `${TERMINOLOGY.direction.toPrefix}${getDirectionTarget(route, dirKey)}`;
 }
 
 export function getDirectionHeading(
@@ -33,10 +34,10 @@ export function getDirectionHeading(
   options?: { includeVia?: boolean }
 ): string {
   const target = getDirectionTarget(route, dirKey);
-  const base = `To ${target}`;
+  const base = `${TERMINOLOGY.direction.toPrefix}${target}`;
   if (!options?.includeVia) return base;
   const dirVia = route.directions?.[dirKey]?.via || route.via;
-  return dirVia ? `${base} · via ${dirVia}` : base;
+  return dirVia ? `${base} · ${TERMINOLOGY.direction.viaPrefix}${dirVia}` : base;
 }
 
 export function getRouteSearchText(route: Route): string {

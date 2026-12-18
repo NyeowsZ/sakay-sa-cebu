@@ -3,6 +3,7 @@ import type { AppState, DirectionFilter, RouteDirection } from '../types.ts';
 import { formatBoardingMode, formatVehicleLabel, parseMarkdownBlocks } from '../utils/format.ts';
 import { getDirectionHeading, getDirectionShortToggle, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { googleMapsPlaceUrl, googleStreetViewUrl, downloadKml } from '../utils/googleMaps.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 function renderInline(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -28,7 +29,7 @@ function renderInline(text: string): ReactNode[] {
 function NotesMarkdown({ md }: { md?: string }) {
   const blocks = parseMarkdownBlocks(md);
   if (!blocks.length) {
-    return <p className="text-xs text-slate-400">No notes yet.</p>;
+    return <p className="text-xs text-slate-400">{TERMINOLOGY.status.noNotes}</p>;
   }
   return (
     <>
@@ -103,7 +104,7 @@ function StopTimeline({ dir }: { dir: RouteDirection }) {
                   rel="noopener noreferrer"
                   className="text-indigo-600 hover:underline"
                 >
-                  Map
+                  {TERMINOLOGY.actions.openMapShort}
                 </a>
                 <span className="text-slate-300">·</span>
                 <a
@@ -112,7 +113,7 @@ function StopTimeline({ dir }: { dir: RouteDirection }) {
                   rel="noopener noreferrer"
                   className="text-slate-500 hover:text-slate-800 hover:underline"
                 >
-                  Street
+                  {TERMINOLOGY.actions.openStreetView}
                 </a>
               </div>
             )}
@@ -136,7 +137,7 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
   const isPinned = state.pinnedRouteIds.has(route.id);
   const directionKeys = Object.keys(route.directions || {});
   const dirOptions: Array<{ id: DirectionFilter; label: string }> = [
-    { id: 'both', label: 'Both' },
+    { id: 'both', label: TERMINOLOGY.direction.both },
     ...directionKeys
       .filter((k): k is 'outbound' | 'inbound' => k === 'outbound' || k === 'inbound')
       .map((k) => ({ id: k, label: getDirectionShortToggle(route, k) })),
@@ -155,7 +156,7 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
               {route.code}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-              {route.confidence || 'high'} conf.
+              {route.confidence || TERMINOLOGY.status.defaultConfidence} {TERMINOLOGY.fields.confidenceUnit}
             </span>
           </div>
           <h2 className="text-sm font-bold text-slate-900 mt-1 leading-snug">{getRouteTitle(route)}</h2>
@@ -199,14 +200,14 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
               isPinned ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'
             }`}
           >
-            {isPinned ? 'Pinned' : 'Pin'}
+            {isPinned ? TERMINOLOGY.actions.pinned : TERMINOLOGY.actions.pin}
           </button>
           <button
             type="button"
             onClick={() => downloadKml([route], `${route.id}.kml`)}
             className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
           >
-            .KML
+            {TERMINOLOGY.actions.kmlShort}
           </button>
         </div>
       </div>
@@ -233,13 +234,15 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
         ))}
 
         <div className="pt-2 border-t border-slate-100">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Commuter Notes</div>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+            {TERMINOLOGY.sections.commuterNotes}
+          </div>
           <NotesMarkdown md={route.body} />
         </div>
 
         {(route.sources || []).length > 0 && (
           <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-            Sources: {route.sources!.join(' · ')}
+            {TERMINOLOGY.sections.sources}: {route.sources!.join(' · ')}
           </div>
         )}
       </div>

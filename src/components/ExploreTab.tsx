@@ -3,6 +3,7 @@ import { formatDistance, formatVehicleLabel } from '../utils/format.ts';
 import { getDirectionHeading, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { googleMapsPlaceUrl } from '../utils/googleMaps.ts';
 import { findPassingRoutes } from '../engine/traceMatcher.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 interface ExploreTabProps {
   state: AppState;
@@ -27,7 +28,7 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
           activeRouteId: null,
           hoveredRouteId: null,
         }),
-      () => alert('Could not get GPS location. Tap any spot on the map instead.')
+      () => alert(TERMINOLOGY.map.gpsError)
     );
   };
 
@@ -35,13 +36,15 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
     <div className="space-y-3">
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Quick Hubs</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {TERMINOLOGY.sections.quickHubs}
+          </span>
           <button
             type="button"
             onClick={handleGps}
             className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
           >
-            Use My GPS
+            {TERMINOLOGY.actions.useGps}
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -70,7 +73,7 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
         <div className="flex items-center gap-1">
-          <span className="text-[11px] text-slate-500 mr-1">Walk:</span>
+          <span className="text-[11px] text-slate-500 mr-1">{TERMINOLOGY.fields.walk}:</span>
           {config.walkRadiiMeters.map((r) => (
             <button
               key={r}
@@ -109,7 +112,8 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
           <div>
             <div className="text-xs font-bold text-slate-900">{state.selectedSpot.label}</div>
             <div className="text-[11px] text-slate-500">
-              {state.selectedSpot.lat.toFixed(4)}, {state.selectedSpot.lng.toFixed(4)} · {passing.length} passing
+              {state.selectedSpot.lat.toFixed(4)}, {state.selectedSpot.lng.toFixed(4)} · {passing.length}{' '}
+              {TERMINOLOGY.fields.passingUnit}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -119,14 +123,14 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
               rel="noopener noreferrer"
               className="text-[11px] font-semibold text-indigo-600 hover:underline"
             >
-              Maps ↗
+              {TERMINOLOGY.actions.openMaps}
             </a>
             <button
               type="button"
               onClick={() => onPatch({ selectedSpot: null, activeRouteId: null, hoveredRouteId: null })}
               className="text-[11px] text-slate-500 hover:text-slate-800"
             >
-              Clear
+              {TERMINOLOGY.actions.clear}
             </button>
           </div>
         </div>
@@ -169,8 +173,8 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
               </div>
               <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                 <span className="truncate">
-                  Near {best.nearestLandmark} ·{' '}
-                  {directions.length > 1 ? 'Both ways' : getDirectionHeading(route, best.directionKey)}
+                  {TERMINOLOGY.fields.near} {best.nearestLandmark} ·{' '}
+                  {directions.length > 1 ? TERMINOLOGY.direction.bothWays : getDirectionHeading(route, best.directionKey)}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -183,7 +187,7 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
                       pinned ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {pinned ? 'Pinned' : 'Pin'}
+                    {pinned ? TERMINOLOGY.actions.pinned : TERMINOLOGY.actions.pin}
                   </button>
                   <button
                     type="button"
@@ -193,7 +197,7 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
                     }}
                     className="px-2 py-0.5 rounded-md font-semibold bg-slate-900 text-white hover:bg-slate-700"
                   >
-                    Inspect
+                    {TERMINOLOGY.actions.inspect}
                   </button>
                 </div>
               </div>

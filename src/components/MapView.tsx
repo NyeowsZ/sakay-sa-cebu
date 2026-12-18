@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { AppState, LatLngTuple } from '../types.ts';
 import { escapeHtml } from '../utils/format.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 import { drawRoutesAndMarkers } from './mapLayers.ts';
 
 const CORRIDOR_BOUNDS: L.LatLngBoundsExpression = [
@@ -76,11 +77,11 @@ export function MapView({ state, onPatch, onInspectRoute }: MapViewProps) {
         'flex items-center gap-1 bg-white/95 backdrop-blur rounded-xl shadow border border-slate-200 p-1 text-[11px] font-semibold'
       );
       div.innerHTML = `
-        <button data-base="clean" class="px-2 py-1 rounded-lg bg-slate-900 text-white">Clean</button>
-        <button data-base="osm" class="px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-100">OSM</button>
-        <button data-base="sat" class="px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-100">Satellite</button>
+        <button data-base="clean" class="px-2 py-1 rounded-lg bg-slate-900 text-white">${TERMINOLOGY.map.baseClean}</button>
+        <button data-base="osm" class="px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-100">${TERMINOLOGY.map.baseOsm}</button>
+        <button data-base="sat" class="px-2 py-1 rounded-lg text-slate-600 hover:bg-slate-100">${TERMINOLOGY.map.baseSatellite}</button>
         <span class="w-px h-4 bg-slate-200 mx-0.5"></span>
-        <button data-fit class="px-2 py-1 rounded-lg text-indigo-700 hover:bg-indigo-50">Fit View</button>
+        <button data-fit class="px-2 py-1 rounded-lg text-indigo-700 hover:bg-indigo-50">${TERMINOLOGY.actions.fitView}</button>
       `;
       L.DomEvent.disableClickPropagation(div);
       div.querySelectorAll<HTMLButtonElement>('[data-base]').forEach((btn) =>

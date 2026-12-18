@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppConfig, AppState, DirectionFilter } from './types.ts';
+import { TERMINOLOGY } from './config/terminology.ts';
 import { loadTransitDocs } from './data/docLoader.ts';
 import { AppShell } from './components/AppShell.tsx';
 import { ExploreTab } from './components/ExploreTab.tsx';
@@ -100,7 +101,7 @@ export function App() {
   if (state.loading) {
     return (
       <div className="h-full w-full flex items-center justify-center text-sm text-slate-500">
-        Loading Cebu transit network…
+        {TERMINOLOGY.status.loading}
       </div>
     );
   }
@@ -109,7 +110,7 @@ export function App() {
     return (
       <div className="h-full w-full flex items-center justify-center">
         <div className="p-6 max-w-md text-center space-y-2">
-          <h2 className="text-sm font-bold text-rose-600">Failed to load Sakay sa Cebu</h2>
+          <h2 className="text-sm font-bold text-rose-600">{TERMINOLOGY.status.loadError}</h2>
           <p className="text-xs text-slate-600">{state.error}</p>
         </div>
       </div>

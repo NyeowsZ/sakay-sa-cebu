@@ -3,6 +3,7 @@ import type { AppState } from '../types.ts';
 import { formatVehicleLabel } from '../utils/format.ts';
 import { getRouteSearchText, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { downloadKml } from '../utils/googleMaps.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 interface DirectoryTabProps {
   state: AppState;
@@ -42,7 +43,7 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search code, signboard, landmark…"
+          placeholder={TERMINOLOGY.fields.searchPlaceholder}
           className="flex-1 text-xs rounded-lg border border-slate-200 px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
         <button
@@ -52,7 +53,7 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
           }
           className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0"
         >
-          {pinned.length ? `KML (${pinned.length})` : 'All KML'}
+          {pinned.length ? TERMINOLOGY.status.kmlCount(pinned.length) : TERMINOLOGY.actions.allKml}
         </button>
       </div>
 
@@ -92,19 +93,19 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
                           isPinned ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                         }`}
                       >
-                        {isPinned ? 'Pinned' : 'Pin'}
+                        {isPinned ? TERMINOLOGY.actions.pinned : TERMINOLOGY.actions.pin}
                       </button>
                       <button
                         type="button"
                         onClick={() => onInspectRoute(r.id)}
                         className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-900 text-white hover:bg-slate-700"
                       >
-                        Inspect
+                        {TERMINOLOGY.actions.inspect}
                       </button>
                     </div>
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">
-                    Signboard: <span className="font-medium text-slate-700">{r.signboard}</span>
+                    {TERMINOLOGY.fields.signboard}: <span className="font-medium text-slate-700">{r.signboard}</span>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {(r.vehicleTypes || []).map((vt) => (
@@ -119,7 +120,7 @@ export function DirectoryTab({ state, onPatch, onTogglePin, onInspectRoute }: Di
           </div>
         ))
       ) : (
-        <p className="text-xs text-slate-500 py-4 text-center">No routes match &quot;{searchQuery}&quot;.</p>
+        <p className="text-xs text-slate-500 py-4 text-center">{TERMINOLOGY.status.emptyDirectory(searchQuery)}</p>
       )}
     </div>
   );
