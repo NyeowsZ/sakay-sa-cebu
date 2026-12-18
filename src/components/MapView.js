@@ -28,6 +28,8 @@ export function createMapView(containerId) {
   const spotLayer = L.layerGroup().addTo(map);
   const hubLayer = L.layerGroup().addTo(map);
   const markerLayer = L.layerGroup().addTo(map);
+  map.createPane('chevronsPane').style.zIndex = 420;
+  map.getPane('chevronsPane').style.pointerEvents = 'none';
   map.createPane('dotsPane').style.zIndex = 450;
 
   let latestState = null;
