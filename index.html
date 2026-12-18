@@ -29,10 +29,15 @@
       from { stroke-dashoffset: 0; }
       to { stroke-dashoffset: -28; }
     }
+    @keyframes routeFlowRev {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 28; }
+    }
     .route-flow { animation: routeFlow 1.8s linear infinite; pointer-events: none; }
     .route-flow-in { animation: routeFlow 2.1s linear infinite; pointer-events: none; }
+    .route-flow-rev { animation: routeFlowRev 1.8s linear infinite; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) {
-      .route-flow, .route-flow-in { animation: none; }
+      .route-flow, .route-flow-in, .route-flow-rev { animation: none; }
     }
     .hub-tooltip {
       background: #0f172a; color: #f8fafc; border: none; border-radius: 6px;

@@ -107,12 +107,16 @@ export function createMapView(containerId) {
     L.circleMarker([lat, lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#4f46e5', fillOpacity: 1 }).addTo(spotLayer);
   }
 
+  map.on('zoomend', () => {
+    if (latestState) drawRoutesAndMarkers(L, routeLayer, markerLayer, latestState, (id) => inspectRoute(id), map);
+  });
+
   return {
     update(state) {
       latestState = state;
       renderHubs(state);
       renderSpot(state);
-      lastPoints = drawRoutesAndMarkers(L, routeLayer, markerLayer, state, (id) => inspectRoute(id));
+      lastPoints = drawRoutesAndMarkers(L, routeLayer, markerLayer, state, (id) => inspectRoute(id), map);
 
       const focusKey = state.activeTab === 'trace'
         ? `trace|${state.traceFrom?.hubId || ''}|${state.traceTo?.hubId || ''}`

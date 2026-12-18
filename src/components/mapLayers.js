@@ -26,35 +26,58 @@ function cellCoord(lat, lng) {
   return [Math.round(lat / OVERLAP_CELL), Math.round(lng / OVERLAP_CELL)];
 }
 
+function offsetPathPx(map, latlngs, offsetPx) {
+  if (!map || !offsetPx || latlngs.length < 2) return latlngs;
+  const pts = latlngs.map((ll) => map.latLngToLayerPoint(ll));
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const p = map.layerPointToLatLng([pts[i].x + nx * offsetPx, pts[i].y + ny * offsetPx]);
+    out.push([p.lat, p.lng]);
+  }
+  return out;
+}
+
 function buildMergedRuns(slots) {
   const grid = new Map();
   const routeIdsSeen = new Set(slots.map((s) => s.item.route.id));
   if (routeIdsSeen.size < 2) return [];
 
+  const routeColors = new Map();
   for (const s of slots) {
     const rid = s.item.route.id;
+    if (!routeColors.has(rid)) routeColors.set(rid, s.item.color);
     for (const [lat, lng] of s.rawLatLngs) {
       const [r, c] = cellCoord(lat, lng);
       const key = `${r}:${c}`;
-      let set = grid.get(key);
-      if (!set) { set = new Set(); grid.set(key, set); }
-      set.add(rid);
+      let cell = grid.get(key);
+      if (!cell) { cell = { routes: new Set(), dirs: new Set() }; grid.set(key, cell); }
+      cell.routes.add(rid);
+      cell.dirs.add(s.dirKey);
     }
   }
 
-  const isSharedCell = (r, c) => {
+  const getCellInfo = (r, c) => {
     const routes = new Set();
+    const dirs = new Set();
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
-        const set = grid.get(`${r + dr}:${c + dc}`);
-        if (!set) continue;
-        for (const id of set) {
-          routes.add(id);
-          if (routes.size >= 2) return true;
-        }
+        const cell = grid.get(`${r + dr}:${c + dc}`);
+        if (!cell) continue;
+        for (const id of cell.routes) routes.add(id);
+        for (const d of cell.dirs) dirs.add(d);
       }
     }
-    return false;
+    if (routes.size < 2) return null;
+    const sig = [...routes].sort().join(',');
+    const colors = [...new Set([...routes].map((id) => routeColors.get(id)).filter(Boolean))];
+    return { sig, colors, dirs };
   };
 
   const claimed = new Set();
@@ -68,32 +91,45 @@ function buildMergedRuns(slots) {
   };
 
   const runs = [];
+  const flushRun = (pts, meta) => {
+    if (pts.length < 2 || !meta) return;
+    runs.push({ pts, colors: meta.colors, hasOut: meta.hasOut, hasIn: meta.hasIn });
+    for (const [pLat, pLng] of pts) {
+      const [pr, pc] = cellCoord(pLat, pLng);
+      claimCell(pr, pc);
+    }
+  };
+
   for (const s of slots) {
     const pts = s.rawLatLngs;
     let current = [];
+    let meta = null;
     for (let i = 0; i < pts.length; i++) {
       const [lat, lng] = pts[i];
       const [r, c] = cellCoord(lat, lng);
-      if (isSharedCell(r, c) && !isClaimed(r, c)) {
-        current.push(pts[i]);
-      } else {
-        if (current.length >= 2) {
-          runs.push(current);
-          for (const [pLat, pLng] of current) {
-            const [pr, pc] = cellCoord(pLat, pLng);
-            claimCell(pr, pc);
-          }
+      const info = !isClaimed(r, c) ? getCellInfo(r, c) : null;
+      if (info) {
+        if (!meta) {
+          meta = { sig: info.sig, colors: info.colors, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
+          current = [pts[i]];
+        } else if (info.sig === meta.sig) {
+          meta.hasOut = meta.hasOut || info.dirs.has('outbound');
+          meta.hasIn = meta.hasIn || info.dirs.has('inbound');
+          current.push(pts[i]);
+        } else {
+          // Bridge seamlessly to the new corridor set so there is no blank gap
+          current.push(pts[i]);
+          flushRun(current, meta);
+          meta = { sig: info.sig, colors: info.colors, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
+          current = [pts[i]];
         }
+      } else {
+        flushRun(current, meta);
         current = [];
+        meta = null;
       }
     }
-    if (current.length >= 2) {
-      runs.push(current);
-      for (const [pLat, pLng] of current) {
-        const [pr, pc] = cellCoord(pLat, pLng);
-        claimCell(pr, pc);
-      }
-    }
+    flushRun(current, meta);
   }
   return runs;
 }
@@ -145,7 +181,7 @@ export function buildRenderSpec(state) {
   return { routesToDraw, overlapHubs };
 }
 
-export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect) {
+export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
   routeLayer.clearLayers();
   markerLayer.clearLayers();
   const { routesToDraw, overlapHubs } = buildRenderSpec(state);
@@ -245,41 +281,88 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       return h && h.distMeters <= 140;
     });
     for (const run of mergedRuns) {
-      L.polyline(run, {
+      const { pts, colors, hasOut, hasIn } = run;
+      const hasBothDirs = hasOut && hasIn;
+      const trunkW = hasBothDirs ? 11.5 : 7.5;
+      const segLen = 18;
+      const count = Math.max(1, colors.length);
+
+      // Crisp white outer casing so the multi-color band pops on Clean & Satellite
+      L.polyline(pts, {
         color: '#ffffff',
-        weight: 12,
-        opacity: 0.78,
+        weight: trunkW + 4,
+        opacity: 0.9,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
       }).addTo(routeLayer);
-      const trunk = L.polyline(run, {
-        color: '#334155',
-        weight: 8,
-        opacity: 0.92,
+
+      // Multi-color relay bands along the exact same center path
+      for (let i = 0; i < count; i++) {
+        L.polyline(pts, {
+          color: colors[i],
+          weight: trunkW,
+          opacity: 0.94,
+          lineCap: count > 1 ? 'butt' : 'round',
+          lineJoin: 'round',
+          dashArray: count > 1 ? `${segLen} ${(count - 1) * segLen}` : undefined,
+          dashOffset: count > 1 ? `${-i * segLen}` : undefined,
+          interactive: false,
+        }).addTo(routeLayer);
+      }
+
+      // Opposite-direction subtle pulses inside the same wider container
+      if (hasBothDirs) {
+        L.polyline(offsetPathPx(map, pts, -2.8), {
+          color: '#ffffff',
+          weight: 2,
+          opacity: 0.78,
+          dashArray: '4 24',
+          lineCap: 'round',
+          interactive: false,
+          className: 'route-flow',
+        }).addTo(routeLayer);
+        L.polyline(offsetPathPx(map, pts, 2.8), {
+          color: '#ffffff',
+          weight: 2,
+          opacity: 0.78,
+          dashArray: '4 24',
+          lineCap: 'round',
+          interactive: false,
+          className: 'route-flow-rev',
+        }).addTo(routeLayer);
+      } else {
+        L.polyline(pts, {
+          color: '#ffffff',
+          weight: 2,
+          opacity: 0.72,
+          dashArray: '4 24',
+          lineCap: 'round',
+          interactive: false,
+          className: hasIn && !hasOut ? 'route-flow-rev' : 'route-flow',
+        }).addTo(routeLayer);
+      }
+
+      // Invisible hit target on top for smooth sticky tooltip & click-to-inspect
+      const hitLine = L.polyline(pts, {
+        color: '#000000',
+        weight: trunkW + 6,
+        opacity: 0,
         lineCap: 'round',
         lineJoin: 'round',
       });
-      trunk.bindTooltip('Shared corridor', { sticky: true });
-      trunk.on('mousemove', (e) => {
+      hitLine.bindTooltip('Shared corridor', { sticky: true });
+      hitLine.on('mousemove', (e) => {
         const codes = [...new Set(hitRoutesAt(e.latlng.lat, e.latlng.lng).map((m) => m.code))];
-        trunk.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}` : 'Shared corridor');
+        const dirNote = hasBothDirs ? ' · 2-way' : '';
+        hitLine.setTooltipContent(codes.length > 1 ? `${codes.length} routes: ${escapeHtml(codes.join(' · '))}${dirNote}` : 'Shared corridor');
       });
-      trunk.on('click', (e) => {
+      hitLine.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
         if (hits.length > 0) onInspect(hits[0].id);
       });
-      trunk.addTo(routeLayer);
-      L.polyline(run, {
-        color: '#ffffff',
-        weight: 2,
-        opacity: 0.55,
-        dashArray: '4 24',
-        lineCap: 'round',
-        interactive: false,
-        className: 'route-flow',
-      }).addTo(routeLayer);
+      hitLine.addTo(routeLayer);
     }
   }
 
