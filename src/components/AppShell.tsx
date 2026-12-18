@@ -34,6 +34,7 @@ export function AppShell({
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
           <div>
             <div className="flex items-center gap-2">
+              <img src="/logo.svg" alt="" width={22} height={22} className="w-[22px] h-[22px] shrink-0" />
               <h1 className="text-sm font-bold text-slate-900 tracking-tight">{state.config.app.title}</h1>
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
                 {state.routes.length} {TERMINOLOGY.fields.routesUnit}

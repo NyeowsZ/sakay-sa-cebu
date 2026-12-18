@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Sakay sa Cebu">
+  <defs>
+    <mask id="sakay-logo-mask">
+      <rect width="64" height="64" fill="#ffffff" />
+      <circle cx="44.5" cy="13.8" r="7.5" fill="#000000" />
+      <circle cx="19.5" cy="50.2" r="2.6" fill="#000000" />
+    </mask>
+  </defs>
+  <g mask="url(#sakay-logo-mask)">
+    <path
+      d="M 44.5 13.8 H 27 A 8.2 8.2 0 0 0 24.704 29.872 L 39.296 34.128 A 8.2 8.2 0 0 1 37 50.2 H 19.5"
+      stroke="#0f172a"
+      stroke-width="5.2"
+      stroke-linecap="butt"
+      stroke-linejoin="round"
+    />
+    <circle cx="19.5" cy="50.2" r="5.6" fill="#0f172a" />
+  </g>
+  <circle cx="44.5" cy="13.8" r="5.6" fill="#2563eb" />
+</svg>
