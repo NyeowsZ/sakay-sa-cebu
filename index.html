@@ -29,23 +29,19 @@
       from { stroke-dashoffset: 0; }
       to { stroke-dashoffset: -28; }
     }
+    @keyframes routeFlowHead {
+      from { stroke-dashoffset: -7; }
+      to { stroke-dashoffset: -35; }
+    }
     @keyframes routeFlowRev {
       from { stroke-dashoffset: 0; }
       to { stroke-dashoffset: 28; }
     }
-    .route-flow { animation: routeFlow 1.8s linear infinite; pointer-events: none; }
-    .route-flow-in { animation: routeFlow 2.1s linear infinite; pointer-events: none; }
-    .route-flow-rev { animation: routeFlowRev 1.8s linear infinite; pointer-events: none; }
-    @keyframes chevronWave {
-      0%, 100% { opacity: 0.42; }
-      40% { opacity: 1; }
-    }
-    .dir-chevron {
-      pointer-events: none; display: flex; align-items: center; justify-content: center;
-      animation: chevronWave 2.2s ease-in-out infinite;
-    }
+    .route-flow { animation: routeFlow 1.7s linear infinite; pointer-events: none; }
+    .route-flow-head { animation: routeFlowHead 1.7s linear infinite; pointer-events: none; }
+    .route-flow-rev { animation: routeFlowRev 1.7s linear infinite; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) {
-      .route-flow, .route-flow-in, .route-flow-rev, .dir-chevron { animation: none; opacity: 0.9; }
+      .route-flow, .route-flow-head, .route-flow-rev { animation: none; }
     }
     .hub-tooltip {
       background: #0f172a; color: #f8fafc; border: none; border-radius: 6px;

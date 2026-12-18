@@ -331,55 +331,26 @@ function buildRouteCardsHtml(routes) {
     </div>`).join('')}</div>`;
 }
 
-function addChevronsAlongPath(L, layer, map, latlngs, opts = {}) {
-  if (!map || latlngs.length < 2) return;
-  const { spacingPx = 88, size = 10, reverse = false, dual = false, maxCount = 36, skipFn = null } = opts;
-  const pts = latlngs.map((ll) => map.latLngToLayerPoint(ll));
-  const segLens = [];
-  let totalPx = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    segLens.push(d);
-    totalPx += d;
-  }
-  if (totalPx < 48) return;
-
-  const step = Math.max(spacingPx, totalPx / maxCount);
-  let targetDist = step * 0.5;
-  let accum = 0;
-  let idx = 0;
-
-  for (let i = 0; i < segLens.length; i++) {
-    const d = segLens[i];
-    if (d < 0.5) continue;
-    const p0 = pts[i];
-    const p1 = pts[i + 1];
-    const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * (180 / Math.PI) + (reverse ? 180 : 0);
-
-    while (targetDist <= accum + d && idx < maxCount) {
-      const t = (targetDist - accum) / d;
-      const ll = map.layerPointToLatLng([p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t]);
-      if (!skipFn || !skipFn(ll.lat, ll.lng)) {
-        const delay = dual
-          ? '0.00'
-          : (reverse ? -((maxCount - idx) * 0.22) : -(idx * 0.22)).toFixed(2);
-        const svg = dual
-          ? `<svg width="${size + 4}" height="${size}" viewBox="0 0 14 10" style="transform:rotate(${angle.toFixed(1)}deg)"><path d="M5 2 L2 5 L5 8 M9 2 L12 5 L9 8" fill="none" stroke="rgba(15,23,42,0.58)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 2 L2 5 L5 8 M9 2 L12 5 L9 8" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-          : `<svg width="${size}" height="${size}" viewBox="0 0 10 10" style="transform:rotate(${angle.toFixed(1)}deg)"><path d="M3 2 L7 5 L3 8" fill="none" stroke="rgba(15,23,42,0.58)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 2 L7 5 L3 8" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-        const w = dual ? size + 4 : size;
-        const icon = L.divIcon({
-          className: '',
-          html: `<div class="dir-chevron" style="width:${w}px;height:${size}px;animation-delay:${delay}s">${svg}</div>`,
-          iconSize: [w, size],
-          iconAnchor: [w / 2, size / 2],
-        });
-        L.marker([ll.lat, ll.lng], { icon, pane: 'chevronsPane', interactive: false }).addTo(layer);
-        idx++;
-      }
-      targetDist += step;
-    }
-    accum += d;
-  }
+function addCometFlow(L, layer, latlngs, opts = {}) {
+  const { weight = 1.6, opacity = 0.85, reverse = false } = opts;
+  L.polyline(latlngs, {
+    color: '#ffffff',
+    weight,
+    opacity: opacity * 0.36,
+    dashArray: '10 18',
+    lineCap: 'round',
+    interactive: false,
+    className: reverse ? 'route-flow-rev' : 'route-flow',
+  }).addTo(layer);
+  L.polyline(latlngs, {
+    color: '#ffffff',
+    weight: weight + 0.15,
+    opacity,
+    dashArray: '3 25',
+    lineCap: 'round',
+    interactive: false,
+    className: reverse ? 'route-flow-rev' : 'route-flow-head',
+  }).addTo(layer);
 }
 
 export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
@@ -415,33 +386,6 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
 
   const zoom = map ? map.getZoom() : 12;
   const mergedRuns = !hasSpotlight ? buildMergedRuns(slots) : [];
-  const mergedCoverGrid = new Map();
-  if (mergedRuns.length > 0) {
-    for (const run of mergedRuns) {
-      const dense = densifyPath(run.pts, 40);
-      for (const [lat, lng] of dense) {
-        const [r, c] = cellCoord(lat, lng);
-        const key = `${r}:${c}`;
-        let list = mergedCoverGrid.get(key);
-        if (!list) { list = []; mergedCoverGrid.set(key, list); }
-        list.push([lat, lng]);
-      }
-    }
-  }
-  const isCoveredByMerged = (lat, lng) => {
-    if (mergedCoverGrid.size === 0) return false;
-    const [r, c] = cellCoord(lat, lng);
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const list = mergedCoverGrid.get(`${r + dr}:${c + dc}`);
-        if (!list) continue;
-        for (let k = 0; k < list.length; k++) {
-          if (dist2Meters(lat, lng, list[k][0], list[k][1]) <= CLAIM_DIST2) return true;
-        }
-      }
-    }
-    return false;
-  };
 
   for (let s = 0; s < slots.length; s++) {
     const { item, dirKey, dir, anchors, rawLatLngs: latlngs, isFirstDir } = slots[s];
@@ -473,10 +417,9 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     line.addTo(routeLayer);
 
     if (!isDimmed) {
-      addChevronsAlongPath(L, routeLayer, map, latlngs, {
-        spacingPx: zoom >= 13 ? 78 : 112,
-        size: isInspected || isFocused ? 10 : 8,
-        skipFn: !hasSpotlight && mergedRuns.length > 0 ? isCoveredByMerged : null,
+      addCometFlow(L, routeLayer, latlngs, {
+        weight: Math.max(1.2, strokeW - 1.8),
+        opacity: isInspected || isFocused ? 0.88 : 0.62,
       });
     }
 
@@ -550,34 +493,22 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         }).addTo(routeLayer);
       }
 
-      // Zoom-adaptive direction cues: calm single/paired icon out, divided 2-lane chevrons in
-      if (hasBothDirs && zoom >= 13) {
+      // Smooth sliding comet flow: divided 2-lane opposite comets at zoom >= 12, calm single glow zoomed out
+      const flowW = 1.0 + zScale * 0.9;
+      if (hasBothDirs && zoom >= 12) {
         L.polyline(pts, {
-          color: 'rgba(255,255,255,0.75)',
-          weight: 1,
-          dashArray: '4 4',
+          color: 'rgba(255,255,255,0.6)',
+          weight: 0.9,
+          dashArray: '4 5',
           interactive: false,
         }).addTo(routeLayer);
-        const laneOffset = Math.max(2.6, trunkW * 0.26);
-        addChevronsAlongPath(L, routeLayer, map, offsetPathPx(map, pts, -laneOffset), {
-          spacingPx: 86,
-          size: 8.5,
-        });
-        addChevronsAlongPath(L, routeLayer, map, offsetPathPx(map, pts, laneOffset), {
-          spacingPx: 86,
-          size: 8.5,
-          reverse: true,
-        });
-      } else if (hasBothDirs) {
-        addChevronsAlongPath(L, routeLayer, map, pts, {
-          spacingPx: 118,
-          size: 8.5,
-          dual: true,
-        });
+        const flowOffset = Math.max(1.6, trunkW * 0.25);
+        addCometFlow(L, routeLayer, offsetPathPx(map, pts, -flowOffset), { weight: flowW, opacity: 0.9 });
+        addCometFlow(L, routeLayer, offsetPathPx(map, pts, flowOffset), { weight: flowW, opacity: 0.9, reverse: true });
       } else {
-        addChevronsAlongPath(L, routeLayer, map, pts, {
-          spacingPx: zoom >= 13 ? 82 : 112,
-          size: zoom >= 13 ? 9 : 8,
+        addCometFlow(L, routeLayer, pts, {
+          weight: flowW,
+          opacity: hasBothDirs ? 0.68 : 0.85,
           reverse: hasIn && !hasOut,
         });
       }
