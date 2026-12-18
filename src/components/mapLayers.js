@@ -164,13 +164,13 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     });
     line.addTo(routeLayer);
 
-    // Calm minimalist single-dash pulse (no trailing tail, no clutter)
-    if (!isDimmed && (isFocused || isInspected || slots.length <= 6 || isFirstDir)) {
+    // Crisp minimalist single-dash directional pulse
+    if (!isDimmed && (isFocused || isInspected || slots.length <= 8 || isFirstDir)) {
       L.polyline(latlngs, {
         color: '#ffffff',
-        weight: Math.max(1.1, strokeW * 0.42),
-        opacity: isInspected || isFocused ? 0.85 : 0.46,
-        dashArray: '3 33',
+        weight: Math.max(1.5, strokeW * 0.56),
+        opacity: isInspected || isFocused ? 0.95 : 0.78,
+        dashArray: '5 23',
         lineCap: 'round',
         interactive: false,
         className: dirKey === 'inbound' ? 'route-flow-in' : 'route-flow',
