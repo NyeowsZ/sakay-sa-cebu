@@ -28,17 +28,45 @@ function cellCoord(lat, lng) {
 
 function offsetPathPx(map, latlngs, offsetPx) {
   if (!map || !offsetPx || latlngs.length < 2) return latlngs;
-  const pts = latlngs.map((ll) => map.latLngToLayerPoint(ll));
+  const raw = latlngs.map((ll) => map.latLngToLayerPoint(ll));
+  const pts = [raw[0]];
+  for (let i = 1; i < raw.length; i++) {
+    const prev = pts[pts.length - 1];
+    if (Math.hypot(raw[i].x - prev.x, raw[i].y - prev.y) >= 0.05) pts.push(raw[i]);
+  }
+  if (pts.length < 2) return latlngs;
+
+  const segNormals = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const dx = pts[i + 1].x - pts[i].x;
+    const dy = pts[i + 1].y - pts[i].y;
+    const len = Math.hypot(dx, dy) || 1;
+    segNormals.push([-dy / len, dx / len]);
+  }
+
   const out = [];
   for (let i = 0; i < pts.length; i++) {
-    const prev = pts[Math.max(0, i - 1)];
-    const next = pts[Math.min(pts.length - 1, i + 1)];
-    const dx = next.x - prev.x;
-    const dy = next.y - prev.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const p = map.layerPointToLatLng([pts[i].x + nx * offsetPx, pts[i].y + ny * offsetPx]);
+    let nx, ny, scale = 1;
+    if (i === 0) {
+      [nx, ny] = segNormals[0];
+    } else if (i === pts.length - 1) {
+      [nx, ny] = segNormals[segNormals.length - 1];
+    } else {
+      const n0 = segNormals[i - 1];
+      const n1 = segNormals[i];
+      const bx = n0[0] + n1[0];
+      const by = n0[1] + n1[1];
+      const blen = Math.hypot(bx, by);
+      if (blen < 1e-3) {
+        [nx, ny] = n1;
+      } else {
+        nx = bx / blen;
+        ny = by / blen;
+        const dot = Math.max(0.45, nx * n1[0] + ny * n1[1]);
+        scale = Math.min(2.2, 1 / dot);
+      }
+    }
+    const p = map.layerPointToLatLng([pts[i].x + nx * offsetPx * scale, pts[i].y + ny * offsetPx * scale]);
     out.push([p.lat, p.lng]);
   }
   return out;
@@ -49,10 +77,12 @@ function buildMergedRuns(slots) {
   const routeIdsSeen = new Set(slots.map((s) => s.item.route.id));
   if (routeIdsSeen.size < 2) return [];
 
-  const routeColors = new Map();
+  const routeMeta = new Map();
   for (const s of slots) {
     const rid = s.item.route.id;
-    if (!routeColors.has(rid)) routeColors.set(rid, s.item.color);
+    if (!routeMeta.has(rid)) {
+      routeMeta.set(rid, { id: rid, code: s.item.route.code, name: s.item.route.name, color: s.item.color });
+    }
     for (const [lat, lng] of s.rawLatLngs) {
       const [r, c] = cellCoord(lat, lng);
       const key = `${r}:${c}`;
@@ -75,9 +105,13 @@ function buildMergedRuns(slots) {
       }
     }
     if (routes.size < 2) return null;
-    const sig = [...routes].sort().join(',');
-    const colors = [...new Set([...routes].map((id) => routeColors.get(id)).filter(Boolean))];
-    return { sig, colors, dirs };
+    const sortedRoutes = [...routes]
+      .map((id) => routeMeta.get(id))
+      .filter(Boolean)
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    const sig = sortedRoutes.map((rm) => rm.id).join(',');
+    const colors = [...new Set(sortedRoutes.map((rm) => rm.color).filter(Boolean))];
+    return { sig, colors, routes: sortedRoutes, dirs };
   };
 
   const claimed = new Set();
@@ -93,7 +127,7 @@ function buildMergedRuns(slots) {
   const runs = [];
   const flushRun = (pts, meta) => {
     if (pts.length < 2 || !meta) return;
-    runs.push({ pts, colors: meta.colors, hasOut: meta.hasOut, hasIn: meta.hasIn });
+    runs.push({ pts, colors: meta.colors, routes: meta.routes, hasOut: meta.hasOut, hasIn: meta.hasIn });
     for (const [pLat, pLng] of pts) {
       const [pr, pc] = cellCoord(pLat, pLng);
       claimCell(pr, pc);
@@ -110,7 +144,7 @@ function buildMergedRuns(slots) {
       const info = !isClaimed(r, c) ? getCellInfo(r, c) : null;
       if (info) {
         if (!meta) {
-          meta = { sig: info.sig, colors: info.colors, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
+          meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
           current = [pts[i]];
         } else if (info.sig === meta.sig) {
           meta.hasOut = meta.hasOut || info.dirs.has('outbound');
@@ -120,7 +154,7 @@ function buildMergedRuns(slots) {
           // Bridge seamlessly to the new corridor set so there is no blank gap
           current.push(pts[i]);
           flushRun(current, meta);
-          meta = { sig: info.sig, colors: info.colors, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
+          meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
           current = [pts[i]];
         }
       } else {
@@ -294,51 +328,59 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       return h && h.distMeters <= 140;
     });
     for (const run of mergedRuns) {
-      const { pts, colors, hasOut, hasIn } = run;
+      const { pts, colors, routes, hasOut, hasIn } = run;
       const hasBothDirs = hasOut && hasIn;
-      const trunkW = hasBothDirs ? 11.5 : 7.5;
-      const segLen = 18;
       const count = Math.max(1, colors.length);
+      const trunkW = Math.min(16, Math.max(hasBothDirs ? 10 : 7, count * 2.8));
+      const laneW = trunkW / count;
 
-      // Crisp white outer casing so the multi-color band pops on Clean & Satellite
+      // Crisp white outer casing + subtle dark rim so all colors pop on Clean & Satellite
       L.polyline(pts, {
         color: '#ffffff',
-        weight: trunkW + 4,
-        opacity: 0.9,
+        weight: trunkW + 4.4,
+        opacity: 0.94,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(routeLayer);
+      L.polyline(pts, {
+        color: '#0f172a',
+        weight: trunkW + 1.2,
+        opacity: 0.22,
         lineCap: 'round',
         lineJoin: 'round',
         interactive: false,
       }).addTo(routeLayer);
 
-      // Multi-color relay bands along the exact same center path
+      // Welded side-by-side color lanes derived from the single merged centerline
       for (let i = 0; i < count; i++) {
-        L.polyline(pts, {
+        const laneOffset = -trunkW / 2 + laneW * (i + 0.5);
+        L.polyline(count > 1 ? offsetPathPx(map, pts, laneOffset) : pts, {
           color: colors[i],
-          weight: trunkW,
-          opacity: 0.94,
-          lineCap: count > 1 ? 'butt' : 'round',
+          weight: count > 1 ? laneW + 0.35 : trunkW,
+          opacity: 0.96,
+          lineCap: 'round',
           lineJoin: 'round',
-          dashArray: count > 1 ? `${segLen} ${(count - 1) * segLen}` : undefined,
-          dashOffset: count > 1 ? `${-i * segLen}` : undefined,
           interactive: false,
         }).addTo(routeLayer);
       }
 
       // Opposite-direction subtle pulses inside the same wider container
       if (hasBothDirs) {
-        L.polyline(offsetPathPx(map, pts, -2.8), {
+        const flowOffset = Math.max(2.3, trunkW * 0.24);
+        L.polyline(offsetPathPx(map, pts, -flowOffset), {
           color: '#ffffff',
-          weight: 2,
-          opacity: 0.78,
+          weight: 1.9,
+          opacity: 0.88,
           dashArray: '4 24',
           lineCap: 'round',
           interactive: false,
           className: 'route-flow',
         }).addTo(routeLayer);
-        L.polyline(offsetPathPx(map, pts, 2.8), {
+        L.polyline(offsetPathPx(map, pts, flowOffset), {
           color: '#ffffff',
-          weight: 2,
-          opacity: 0.78,
+          weight: 1.9,
+          opacity: 0.88,
           dashArray: '4 24',
           lineCap: 'round',
           interactive: false,
@@ -347,8 +389,8 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       } else {
         L.polyline(pts, {
           color: '#ffffff',
-          weight: 2,
-          opacity: 0.72,
+          weight: 1.9,
+          opacity: 0.8,
           dashArray: '4 24',
           lineCap: 'round',
           interactive: false,
@@ -364,7 +406,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         lineCap: 'round',
         lineJoin: 'round',
       });
-      hitLine.bindTooltip('Shared corridor', { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
+      hitLine.bindTooltip(buildRouteCardsHtml(routes), { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
       hitLine.on('mousemove', (e) => {
         const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
         if (hits.length > 0) hitLine.setTooltipContent(buildRouteCardsHtml(hits));
