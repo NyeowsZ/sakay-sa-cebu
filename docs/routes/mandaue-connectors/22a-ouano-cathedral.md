@@ -1,7 +1,9 @@
 ---
 id: 22a-ouano-cathedral
 code: "22A"
-name: "Mandaue (Ouano) – SM City Cebu – Cathedral"
+origin: "Ouano"
+destination: "Cathedral"
+via: "SM Mabolo"
 signboard: "22A OUANO / MANDAUE / SM / CATHEDRAL"
 corridor: mandaue-connectors
 vehicleTypes: ["traditional_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["highway-seno-mandaue", "parkmall-mandaue", "sm-mabolo-nbt", "colon-downtown"]
 directions:
   outbound:
-    label: "Ouano (Mandaue) → Reclamation / SM → Cebu Cathedral"
     osmRelationId: 21241366
     routingAnchors:
       - [10.324370, 123.950220, "Ouano / C.M. Cabahug (Mandaue)"]
@@ -27,7 +28,6 @@ directions:
       - "SM City Cebu / North Reclamation"
       - "Cebu Metropolitan Cathedral"
   inbound:
-    label: "Cebu Cathedral → M.J. Cuenco / SM → Ouano (Mandaue)"
     osmRelationId: 21241367
     routingAnchors:
       - [10.295460, 123.903960, "Cebu Metropolitan Cathedral"]

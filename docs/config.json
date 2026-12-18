@@ -1,0 +1,47 @@
+{
+  "app": {
+    "title": "Sakay sa Cebu",
+    "subtitle": "Carmen & Danao to Cebu City"
+  },
+  "tabs": [
+    { "id": "explore", "label": "Explore" },
+    { "id": "trace", "label": "Trip Finder" },
+    { "id": "directory", "label": "Routes" }
+  ],
+  "corridors": [
+    { "id": "north-highway", "label": "North Highway" },
+    { "id": "mandaue-connectors", "label": "Mandaue Connectors" },
+    { "id": "cebu-city", "label": "Cebu City" }
+  ],
+  "vehicles": {
+    "traditional_puj": { "label": "Traditional Jeep", "shortLabel": "Jeep" },
+    "multicab": { "label": "Multicab", "shortLabel": "Multicab" },
+    "modern_puj": { "label": "Modern PUJ", "shortLabel": "Modern PUJ" },
+    "provincial_bus": { "label": "Provincial Bus", "shortLabel": "Bus" },
+    "city_bus": { "label": "City Bus", "shortLabel": "City Bus" }
+  },
+  "vehicleFilterOrder": ["all", "provincial_bus", "modern_puj", "multicab", "traditional_puj"],
+  "boardingModes": {
+    "terminal": "Terminal only",
+    "highway_hail": "Hail anywhere",
+    "hybrid": "Terminal or hail"
+  },
+  "quickHubIds": [
+    "sm-mabolo-nbt",
+    "danao-terminal",
+    "it-park-terminal",
+    "highway-seno-mandaue",
+    "ayala-center-cebu",
+    "colon-downtown"
+  ],
+  "walkRadiiMeters": [200, 400, 750],
+  "defaultTrace": {
+    "fromHubId": "danao-terminal",
+    "toHubId": "it-park-terminal"
+  },
+  "labels": {
+    "allVehicles": "All",
+    "pinnedSpot": "Pinned map spot",
+    "gpsSpot": "My GPS location"
+  }
+}

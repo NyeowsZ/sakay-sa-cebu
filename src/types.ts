@@ -31,6 +31,7 @@ export interface Landmark {
 
 export interface RouteDirection {
   label?: string;
+  via?: string;
   landmarks?: string[];
   routingAnchors?: AnchorTuple[];
   waypoints?: AnchorTuple[];
@@ -40,10 +41,13 @@ export interface RouteDirection {
 export interface Route {
   id: string;
   code: string;
-  name: string;
+  origin?: string;
+  destination?: string;
+  via?: string;
+  name?: string;
   signboard: string;
   color: string;
-  corridor: 'north-highway' | 'mandaue-connectors' | 'cebu-city' | string;
+  corridor: string;
   confidence?: string;
   boardingMode?: string;
   vehicleTypes?: VehicleType[];
@@ -52,6 +56,44 @@ export interface Route {
   directions?: Record<string, RouteDirection>;
   body: string;
   sourcePath?: string;
+}
+
+export interface CorridorConfig {
+  id: string;
+  label: string;
+}
+
+export interface TabConfig {
+  id: TabId;
+  label: string;
+}
+
+export interface VehicleLabelConfig {
+  label: string;
+  shortLabel: string;
+}
+
+export interface AppConfig {
+  app: {
+    title: string;
+    subtitle: string;
+  };
+  tabs: TabConfig[];
+  corridors: CorridorConfig[];
+  vehicles: Record<string, VehicleLabelConfig>;
+  vehicleFilterOrder: VehicleFilter[];
+  boardingModes: Record<string, string>;
+  quickHubIds: string[];
+  walkRadiiMeters: number[];
+  defaultTrace: {
+    fromHubId: string;
+    toHubId: string;
+  };
+  labels: {
+    allVehicles: string;
+    pinnedSpot: string;
+    gpsSpot: string;
+  };
 }
 
 export interface Spot {
@@ -105,12 +147,14 @@ export interface TransitData {
   hubs: Hub[];
   routes: Route[];
   landmarks: Landmark[];
+  config: AppConfig;
 }
 
 export interface AppState {
   hubs: Hub[];
   routes: Route[];
   landmarks: Landmark[];
+  config: AppConfig;
   loading: boolean;
   error: string | null;
   activeTab: TabId;

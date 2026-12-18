@@ -1,7 +1,9 @@
 ---
 id: 21b-mandaue-cathedral
 code: "21B"
-name: "Mandaue (Ibabao / Highway Seno) – Ayala – Fuente – Carbon"
+origin: "Highway Seno"
+destination: "Carbon"
+via: "Ayala & Fuente"
 signboard: "21B MANDAUE / AYALA / FUENTE / CARBON"
 corridor: mandaue-connectors
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["pacific-mall-mandaue", "highway-seno-mandaue", "ayala-center-cebu", "colon-downtown"]
 directions:
   outbound:
-    label: "Ibabao / Highway Seno → Ayala → Fuente → Carbon"
     osmRelationId: null
     routingAnchors:
       - [10.341535, 123.947344, "Pacific Mall Mandaue (Ibabao)"]
@@ -32,7 +33,6 @@ directions:
       - "Colon Street / Downtown"
       - "Carbon Public Market"
   inbound:
-    label: "Carbon → Colon → Fuente → Ayala → Ibabao / Highway Seno"
     osmRelationId: null
     routingAnchors:
       - [10.292038, 123.897814, "Carbon Public Market"]

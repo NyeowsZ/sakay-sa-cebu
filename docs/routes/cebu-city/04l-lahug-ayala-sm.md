@@ -1,7 +1,9 @@
 ---
 id: 04l-lahug-ayala-sm
 code: "04L"
-name: "SM Mabolo – Ayala Center – Lahug / JY Square"
+origin: "SM Mabolo"
+destination: "JY Square"
+via: "Ayala Center"
 signboard: "04L SM MABOLO / AYALA / LAHUG / JY"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["sm-mabolo-nbt", "ayala-center-cebu", "it-park-terminal"]
 directions:
   outbound:
-    label: "SM Mabolo → Ayala → Lahug / JY Square"
     osmRelationId: 14991302
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]
@@ -26,7 +27,6 @@ directions:
       - "Archbishop Reyes / Gorordo"
       - "JY Square Mall / Lahug (near IT Park)"
   inbound:
-    label: "Lahug / JY Square → Ayala → SM Mabolo"
     osmRelationId: 14991303
     routingAnchors:
       - [10.330110, 123.897630, "JY Square Mall / Lahug"]

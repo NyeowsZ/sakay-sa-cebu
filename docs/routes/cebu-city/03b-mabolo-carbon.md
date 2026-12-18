@@ -1,7 +1,9 @@
 ---
 id: 03b-mabolo-carbon
 code: "03B"
-name: "Mabolo – Mango Ave – Fuente – Jones – Colon – Carbon"
+origin: "Carbon"
+destination: "Mabolo"
+via: "Mango Ave"
 signboard: "03B MABOLO / MANGO / FUENTE / CARBON"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj"]
@@ -13,7 +15,7 @@ fare: null
 hubs: ["sm-mabolo-nbt", "colon-downtown"]
 directions:
   outbound:
-    label: "Carbon → M.J. Cuenco → Mabolo"
+    via: "M.J. Cuenco"
     osmRelationId: 21251277
     routingAnchors:
       - [10.292010, 123.899930, "Carbon Market Unit 3"]
@@ -27,7 +29,7 @@ directions:
       - "Crossing Mabolo"
       - "Sindulan, Mabolo"
   inbound:
-    label: "Mabolo → Mango Ave → Fuente → Jones → Carbon"
+    via: "Mango Ave & Fuente"
     osmRelationId: 21251278
     routingAnchors:
       - [10.319220, 123.916120, "Sindulan / Mabolo"]

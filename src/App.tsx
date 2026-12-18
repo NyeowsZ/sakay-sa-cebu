@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppState, DirectionFilter } from './types.ts';
+import type { AppConfig, AppState, DirectionFilter } from './types.ts';
+import { TERMINOLOGY } from './config/terminology.ts';
 import { loadTransitDocs } from './data/docLoader.ts';
 import { AppShell } from './components/AppShell.tsx';
 import { ExploreTab } from './components/ExploreTab.tsx';
@@ -8,10 +9,24 @@ import { DirectoryTab } from './components/DirectoryTab.tsx';
 import { RouteDrawer } from './components/RouteDrawer.tsx';
 import { MapView } from './components/MapView.tsx';
 
+const EMPTY_CONFIG: AppConfig = {
+  app: { title: 'Sakay sa Cebu', subtitle: '' },
+  tabs: [],
+  corridors: [],
+  vehicles: {},
+  vehicleFilterOrder: ['all'],
+  boardingModes: {},
+  quickHubIds: [],
+  walkRadiiMeters: [200, 400, 750],
+  defaultTrace: { fromHubId: '', toHubId: '' },
+  labels: { allVehicles: 'All', pinnedSpot: 'Pinned map spot', gpsSpot: 'My GPS location' },
+};
+
 const INITIAL_STATE: AppState = {
   hubs: [],
   routes: [],
   landmarks: [],
+  config: EMPTY_CONFIG,
   loading: true,
   error: null,
   activeTab: 'explore',
@@ -34,19 +49,22 @@ export function App() {
   useEffect(() => {
     let active = true;
     loadTransitDocs()
-      .then(({ hubs, routes, landmarks }) => {
+      .then(({ hubs, routes, landmarks, config }) => {
         if (!active) return;
-        const danao = hubs.find((h) => h.id === 'danao-terminal') || hubs[0];
-        const itPark = hubs.find((h) => h.id === 'it-park-terminal') || hubs[hubs.length - 1];
+        const fromHub = hubs.find((h) => h.id === config.defaultTrace.fromHubId) || hubs[0];
+        const toHub = hubs.find((h) => h.id === config.defaultTrace.toHubId) || hubs[hubs.length - 1];
+        const defaultRadius = config.walkRadiiMeters[1] ?? config.walkRadiiMeters[0] ?? 400;
         setState((prev) => ({
           ...prev,
           hubs,
           routes,
           landmarks,
+          config,
+          radiusMeters: defaultRadius,
           loading: false,
           error: null,
-          traceFrom: danao ? { lat: danao.lat, lng: danao.lng, label: danao.name, hubId: danao.id } : null,
-          traceTo: itPark ? { lat: itPark.lat, lng: itPark.lng, label: itPark.name, hubId: itPark.id } : null,
+          traceFrom: fromHub ? { lat: fromHub.lat, lng: fromHub.lng, label: fromHub.name, hubId: fromHub.id } : null,
+          traceTo: toHub ? { lat: toHub.lat, lng: toHub.lng, label: toHub.name, hubId: toHub.id } : null,
         }));
       })
       .catch((err: unknown) => {
@@ -83,7 +101,7 @@ export function App() {
   if (state.loading) {
     return (
       <div className="h-full w-full flex items-center justify-center text-sm text-slate-500">
-        Loading Cebu transit network…
+        {TERMINOLOGY.status.loading}
       </div>
     );
   }
@@ -92,7 +110,7 @@ export function App() {
     return (
       <div className="h-full w-full flex items-center justify-center">
         <div className="p-6 max-w-md text-center space-y-2">
-          <h2 className="text-sm font-bold text-rose-600">Failed to load Sakay sa Cebu</h2>
+          <h2 className="text-sm font-bold text-rose-600">{TERMINOLOGY.status.loadError}</h2>
           <p className="text-xs text-slate-600">{state.error}</p>
         </div>
       </div>

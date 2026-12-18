@@ -2,6 +2,8 @@ import L from 'leaflet';
 import type { AnchorTuple, AppState, LatLngTuple, OverlapHub, Route, RouteDirection } from '../types.ts';
 import { findPassingRoutes, compareTrace } from '../engine/traceMatcher.ts';
 import { escapeHtml } from '../utils/format.ts';
+import { getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 interface DrawSpecItem {
   route: Route;
@@ -16,6 +18,7 @@ interface HoverRouteMeta {
   id: string;
   code: string;
   name: string;
+  via: string;
   color: string;
   latlngs: LatLngTuple[];
 }
@@ -62,15 +65,15 @@ export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]
     const trace = compareTrace(state.routes, state.hubs, state.traceFrom, state.traceTo, state.radiusMeters, state.vehicleFilter);
     overlapHubs = trace.overlapHubs;
     for (const d of trace.directRoutes) {
-      routesToDraw.push({ route: d.route, color: '#10b981', weight: 4.5, opacity: 0.9, role: 'Direct' });
+      routesToDraw.push({ route: d.route, color: '#10b981', weight: 4.5, opacity: 0.9, role: TERMINOLOGY.map.roles.direct });
     }
     for (const m of trace.fromRoutes) {
       if (state.tracePair && state.tracePair.fromRouteId && state.tracePair.fromRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4, opacity: 0.85, role: 'From A' });
+      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4, opacity: 0.85, role: TERMINOLOGY.map.roles.from });
     }
     for (const m of trace.toRoutes) {
       if (state.tracePair && state.tracePair.toRouteId && state.tracePair.toRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4, opacity: 0.85, role: 'To B', dashArray: '6 4' });
+      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4, opacity: 0.85, role: TERMINOLOGY.map.roles.to, dashArray: '6 4' });
     }
   } else {
     const shownIds = new Set([...state.pinnedRouteIds]);
@@ -80,7 +83,7 @@ export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]
     if (state.activeTab === 'explore' && state.selectedSpot && shownIds.size === 0) {
       const passing = findPassingRoutes(state.routes, state.selectedSpot, state.radiusMeters, state.vehicleFilter);
       for (const m of passing) {
-        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.78, role: 'Passing' });
+        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.78, role: TERMINOLOGY.map.roles.passing });
       }
     } else {
       for (const id of shownIds) {
@@ -92,7 +95,7 @@ export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]
           color: route.color,
           weight: emphasized ? 5 : 3.8,
           opacity: emphasized ? 0.96 : 0.82,
-          role: 'Pinned',
+          role: TERMINOLOGY.map.roles.pinned,
         });
       }
     }
@@ -101,8 +104,8 @@ export function buildRenderSpec(state: AppState): { routesToDraw: DrawSpecItem[]
   return { routesToDraw, overlapHubs };
 }
 
-function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: string; color: string }>): string {
-  const unique: Array<{ id: string; code: string; name: string; color: string }> = [];
+function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: string; via?: string; color: string }>): string {
+  const unique: Array<{ id: string; code: string; name: string; via?: string; color: string }> = [];
   const seen = new Set<string>();
   for (const r of routes) {
     if (seen.has(r.id)) continue;
@@ -115,7 +118,10 @@ function buildRouteCardsHtml(routes: Array<{ id: string; code: string; name: str
       (r) => `
     <div class="route-hover-card">
       <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
-      <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+      <span class="route-hover-text">
+        <span class="route-hover-name">${escapeHtml(r.name || r.code)}</span>
+        ${r.via ? `<span class="route-hover-via">${escapeHtml(r.via)}</span>` : ''}
+      </span>
     </div>`
     )
     .join('')}</div>`;
@@ -158,7 +164,14 @@ export function drawRoutesAndMarkers(
         dir.path && dir.path.length >= 2 ? dir.path : anchors.map(([lat, lng]): LatLngTuple => [lat, lng]);
       if (rawLatLngs.length < 2) continue;
       for (const pt of rawLatLngs) allPoints.push(pt);
-      drawnMeta.push({ id: route.id, code: route.code, name: route.name, color: item.color, latlngs: rawLatLngs });
+      drawnMeta.push({
+        id: route.id,
+        code: route.code,
+        name: getRouteTitle(route),
+        via: getRouteVia(route),
+        color: item.color,
+        latlngs: rawLatLngs,
+      });
       slots.push({ item, dirKey, dir, anchors, rawLatLngs, isFirstDir: dirKey === entries[0][0] });
     }
   }
@@ -192,7 +205,9 @@ export function drawRoutesAndMarkers(
       dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '6 5' : undefined),
     });
 
-    const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
+    const baseCard = buildRouteCardsHtml([
+      { id: route.id, code: route.code, name: getRouteTitle(route), via: getRouteVia(route), color },
+    ]);
     line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
     line.on('mousemove', (e: L.LeafletMouseEvent) => {
       const hits = drawnMeta.filter((m) => {
@@ -223,10 +238,10 @@ export function drawRoutesAndMarkers(
       const startLabel = dir.landmarks?.[0] || anchors[0]?.[2] || '';
       const endLabel = dir.landmarks?.[dir.landmarks.length - 1] || anchors[anchors.length - 1]?.[2] || '';
       L.circleMarker(latlngs[0], { pane: 'dotsPane', radius: 6, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 })
-        .bindTooltip(`Start: ${escapeHtml(startLabel)}`)
+        .bindTooltip(`${TERMINOLOGY.direction.startPoint}: ${escapeHtml(startLabel)}`)
         .addTo(markerLayer);
       L.circleMarker(latlngs[latlngs.length - 1], { pane: 'dotsPane', radius: 6, color: '#fff', weight: 2, fillColor: '#e11d48', fillOpacity: 1 })
-        .bindTooltip(`End: ${escapeHtml(endLabel)}`)
+        .bindTooltip(`${TERMINOLOGY.direction.endPoint}: ${escapeHtml(endLabel)}`)
         .addTo(markerLayer);
       if (isFirstDir) {
         for (const lm of state.landmarks || []) {

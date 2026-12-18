@@ -1,7 +1,9 @@
 ---
 id: 25b-liloan-asfortuna-banilad
 code: "25B"
-name: "Liloan – Consolacion – A.S. Fortuna – Banilad"
+origin: "Liloan"
+destination: "Banilad"
+via: "A.S. Fortuna"
 signboard: "25B LILOAN / CONSOLACION / A.S. FORTUNA / BANILAD"
 corridor: north-highway
 vehicleTypes: ["traditional_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "as-fortuna-jmall", "banilad-country-mall"]
 directions:
   outbound:
-    label: "Liloan → Consolacion → Highway Seno → A.S. Fortuna → Banilad"
     osmRelationId: null
     routingAnchors:
       - [10.400287, 124.000058, "Liloan Poblacion Highway"]
@@ -29,7 +30,6 @@ directions:
       - "A.S. Fortuna St (SM J Mall)"
       - "Banilad / Foodland / Gaisano Country Mall"
   inbound:
-    label: "Banilad → A.S. Fortuna → Highway Seno → Consolacion → Liloan"
     osmRelationId: null
     routingAnchors:
       - [10.339397, 123.911598, "Gaisano Country Mall / Banilad"]

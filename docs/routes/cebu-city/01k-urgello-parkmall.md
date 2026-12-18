@@ -1,7 +1,9 @@
 ---
 id: 01k-urgello-parkmall
 code: "01K"
-name: "Urgello – Colon – SM Mabolo – Parkmall"
+origin: "Urgello"
+destination: "Parkmall"
+via: "Colon & SM Mabolo"
 signboard: "01K URGELLO / COLON / SM / PARKMALL"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["parkmall-mandaue", "sm-mabolo-nbt", "colon-downtown"]
 directions:
   outbound:
-    label: "Urgello → Colon → SM Mabolo → Parkmall"
     osmRelationId: 21251290
     routingAnchors:
       - [10.304850, 123.893080, "Ascension / V. Urgello"]
@@ -28,7 +29,6 @@ directions:
       - "SM City Cebu / North Bus Terminal"
       - "Parkmall Mandaue"
   inbound:
-    label: "Parkmall → SM Mabolo → Colon → Urgello"
     osmRelationId: 21251289
     routingAnchors:
       - [10.324638, 123.933007, "Parkmall Mandaue"]

@@ -1,7 +1,9 @@
 ---
 id: 22b-mandaue-colon
 code: "22B"
-name: "Mandaue (Ouano) – Ayala – Fuente – Carbon"
+origin: "Ouano"
+destination: "Carbon"
+via: "Ayala & Fuente"
 signboard: "22B OUANO / AYALA / FUENTE / CARBON"
 corridor: mandaue-connectors
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["highway-seno-mandaue", "ayala-center-cebu", "colon-downtown"]
 directions:
   outbound:
-    label: "Ouano (Mandaue) → Ayala → Fuente → Carbon"
     osmRelationId: null
     routingAnchors:
       - [10.324370, 123.950220, "Ouano / C.M. Cabahug (Mandaue)"]
@@ -32,7 +33,6 @@ directions:
       - "Colon Street / Downtown"
       - "Carbon Public Market"
   inbound:
-    label: "Carbon → Colon → Fuente → Ayala → Ouano (Mandaue)"
     osmRelationId: null
     routingAnchors:
       - [10.292038, 123.897814, "Carbon Public Market"]

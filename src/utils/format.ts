@@ -1,10 +1,4 @@
-const VEHICLE_LABELS: Record<string, string> = {
-  traditional_puj: 'Traditional Jeep',
-  multicab: 'Multicab',
-  modern_puj: 'Modern PUJ',
-  provincial_bus: 'Provincial Bus',
-  city_bus: 'City Bus',
-};
+import type { AppConfig } from '../types.ts';
 
 export function escapeHtml(str: unknown): string {
   return String(str ?? '')
@@ -15,8 +9,15 @@ export function escapeHtml(str: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export function formatVehicleLabel(type: string): string {
-  return VEHICLE_LABELS[type] || type;
+export function formatVehicleLabel(type: string, config?: AppConfig, short = false): string {
+  const entry = config?.vehicles[type];
+  if (entry) return short ? entry.shortLabel : entry.label;
+  return type.replace(/_/g, ' ');
+}
+
+export function formatBoardingMode(mode: string | undefined, config?: AppConfig): string {
+  const key = mode || 'highway_hail';
+  return config?.boardingModes[key] || key.replace(/_/g, ' ');
 }
 
 export function formatDistance(meters: number | null | undefined): string {

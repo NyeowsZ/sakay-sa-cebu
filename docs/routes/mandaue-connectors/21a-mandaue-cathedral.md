@@ -1,7 +1,9 @@
 ---
 id: 21a-mandaue-cathedral
 code: "21A"
-name: "Mandaue (Pacific Mall) – SM City Cebu – Cathedral"
+origin: "Pacific Mall"
+destination: "Cathedral"
+via: "SM Mabolo"
 signboard: "21A PACIFIC MALL / SM / CATHEDRAL"
 corridor: mandaue-connectors
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["pacific-mall-mandaue", "highway-seno-mandaue", "parkmall-mandaue", "sm-mabolo-nbt", "colon-downtown"]
 directions:
   outbound:
-    label: "Pacific Mall → Reclamation / SM → Cebu Cathedral"
     osmRelationId: 21241576
     routingAnchors:
       - [10.341535, 123.947344, "Pacific Mall Mandaue"]
@@ -28,7 +29,6 @@ directions:
       - "Robinsons Galleria / M.J. Cuenco"
       - "Cebu Metropolitan Cathedral"
   inbound:
-    label: "Cebu Cathedral → SM / M.J. Cuenco → Pacific Mall"
     osmRelationId: 21241575
     routingAnchors:
       - [10.295460, 123.903960, "Cebu Metropolitan Cathedral"]

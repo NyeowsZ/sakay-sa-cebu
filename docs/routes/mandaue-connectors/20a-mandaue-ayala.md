@@ -1,7 +1,9 @@
 ---
 id: 20a-mandaue-ayala
 code: "20A"
-name: "Mandaue (Pacific Mall) – Subangdaku – Mabolo – Ayala"
+origin: "Pacific Mall"
+destination: "Ayala Center"
+via: "Mabolo"
 signboard: "20A PACIFIC MALL / MABOLO / AYALA"
 corridor: mandaue-connectors
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["pacific-mall-mandaue", "highway-seno-mandaue", "ayala-center-cebu"]
 directions:
   outbound:
-    label: "Pacific Mall → Highway Seno → Mabolo → Ayala"
     osmRelationId: 3207166
     routingAnchors:
       - [10.341535, 123.947344, "Pacific Mall Mandaue"]
@@ -28,7 +29,6 @@ directions:
       - "Crossing Mabolo"
       - "Ayala Center Cebu (PUJ Terminal)"
   inbound:
-    label: "Ayala → Mabolo → Highway Seno → Pacific Mall"
     osmRelationId: 3207109
     routingAnchors:
       - [10.318843, 123.903736, "Ayala Center Cebu (PUJ Terminal)"]

@@ -1,7 +1,8 @@
 ---
 id: 03q-ayala-sm
 code: "03Q"
-name: "Ayala Center Cebu – SM City Cebu"
+origin: "Ayala Center"
+destination: "SM Mabolo"
 signboard: "03Q AYALA / MABOLO / SM CITY CEBU"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +14,6 @@ fare: null
 hubs: ["ayala-center-cebu", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Ayala Center Cebu → Crossing Mabolo → SM City Cebu"
     osmRelationId: 21267108
     routingAnchors:
       - [10.318843, 123.903736, "Ayala Center Cebu (PUJ Terminal)"]
@@ -26,7 +26,6 @@ directions:
       - "Crossing Mabolo"
       - "SM City Cebu (PUJ Terminal)"
   inbound:
-    label: "SM City Cebu → Crossing Mabolo → Ayala Center Cebu"
     osmRelationId: 21267107
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

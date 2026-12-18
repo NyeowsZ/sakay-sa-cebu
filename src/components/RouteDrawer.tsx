@@ -1,13 +1,9 @@
 import type { ReactNode } from 'react';
 import type { AppState, DirectionFilter, RouteDirection } from '../types.ts';
-import { formatVehicleLabel, parseMarkdownBlocks } from '../utils/format.ts';
+import { formatBoardingMode, formatVehicleLabel, parseMarkdownBlocks } from '../utils/format.ts';
+import { getDirectionHeading, getDirectionShortToggle, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { googleMapsPlaceUrl, googleStreetViewUrl, downloadKml } from '../utils/googleMaps.ts';
-
-const DIR_OPTIONS: Array<{ id: DirectionFilter; label: string }> = [
-  { id: 'both', label: 'Both' },
-  { id: 'outbound', label: 'Outbound' },
-  { id: 'inbound', label: 'Inbound' },
-];
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 function renderInline(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -33,7 +29,7 @@ function renderInline(text: string): ReactNode[] {
 function NotesMarkdown({ md }: { md?: string }) {
   const blocks = parseMarkdownBlocks(md);
   if (!blocks.length) {
-    return <p className="text-xs text-slate-400">No notes yet.</p>;
+    return <p className="text-xs text-slate-400">{TERMINOLOGY.status.noNotes}</p>;
   }
   return (
     <>
@@ -108,7 +104,7 @@ function StopTimeline({ dir }: { dir: RouteDirection }) {
                   rel="noopener noreferrer"
                   className="text-indigo-600 hover:underline"
                 >
-                  Map
+                  {TERMINOLOGY.actions.openMapShort}
                 </a>
                 <span className="text-slate-300">·</span>
                 <a
@@ -117,7 +113,7 @@ function StopTimeline({ dir }: { dir: RouteDirection }) {
                   rel="noopener noreferrer"
                   className="text-slate-500 hover:text-slate-800 hover:underline"
                 >
-                  Street
+                  {TERMINOLOGY.actions.openStreetView}
                 </a>
               </div>
             )}
@@ -139,9 +135,17 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
   if (!route) return null;
 
   const isPinned = state.pinnedRouteIds.has(route.id);
+  const directionKeys = Object.keys(route.directions || {});
+  const dirOptions: Array<{ id: DirectionFilter; label: string }> = [
+    { id: 'both', label: TERMINOLOGY.direction.both },
+    ...directionKeys
+      .filter((k): k is 'outbound' | 'inbound' => k === 'outbound' || k === 'inbound')
+      .map((k) => ({ id: k, label: getDirectionShortToggle(route, k) })),
+  ];
   const dirsToShow = Object.entries(route.directions || {}).filter(
     ([key]) => state.activeDirection === 'both' || state.activeDirection === key
   );
+  const viaLabel = getRouteVia(route);
 
   return (
     <div className="absolute inset-x-3 bottom-3 md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:w-[360px] max-h-[75vh] md:max-h-none bg-white/95 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 z-[900] flex flex-col overflow-hidden">
@@ -152,10 +156,11 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
               {route.code}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-              {route.confidence || 'high'} conf.
+              {route.confidence || TERMINOLOGY.status.defaultConfidence} {TERMINOLOGY.fields.confidenceUnit}
             </span>
           </div>
-          <h2 className="text-sm font-bold text-slate-900 mt-1 leading-snug">{route.name}</h2>
+          <h2 className="text-sm font-bold text-slate-900 mt-1 leading-snug">{getRouteTitle(route)}</h2>
+          {viaLabel && <p className="text-[11px] font-medium text-slate-500">{viaLabel}</p>}
           <div className="mt-1.5 inline-block px-2 py-0.5 rounded border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-950 tracking-wide">
             {route.signboard}
           </div>
@@ -170,17 +175,18 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
       </div>
 
       <div className="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70 shrink-0">
-        <div className="flex gap-1">
-          {DIR_OPTIONS.map((d) => (
+        <div className="flex flex-wrap gap-1 min-w-0">
+          {dirOptions.map((d) => (
             <button
               key={d.id}
               type="button"
               onClick={() => onPatch({ activeDirection: d.id })}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold truncate max-w-[115px] ${
                 state.activeDirection === d.id
                   ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-600 ring-1 ring-slate-200'
               }`}
+              title={d.label}
             >
               {d.label}
             </button>
@@ -194,14 +200,14 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
               isPinned ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'
             }`}
           >
-            {isPinned ? 'Pinned' : 'Pin'}
+            {isPinned ? TERMINOLOGY.actions.pinned : TERMINOLOGY.actions.pin}
           </button>
           <button
             type="button"
             onClick={() => downloadKml([route], `${route.id}.kml`)}
             className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
           >
-            .KML
+            {TERMINOLOGY.actions.kmlShort}
           </button>
         </div>
       </div>
@@ -210,31 +216,33 @@ export function RouteDrawer({ state, onPatch, onTogglePin }: RouteDrawerProps) {
         <div className="flex flex-wrap gap-1">
           {(route.vehicleTypes || []).map((vt) => (
             <span key={vt} className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
-              {formatVehicleLabel(vt)}
+              {formatVehicleLabel(vt, state.config)}
             </span>
           ))}
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-            {(route.boardingMode || 'highway_hail').replace('_', ' ')}
+            {formatBoardingMode(route.boardingMode, state.config)}
           </span>
         </div>
 
         {dirsToShow.map(([key, dir]) => (
           <div key={key} className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              {key} · {dir.label || ''}
+              {getDirectionHeading(route, key, { includeVia: true })}
             </div>
             <StopTimeline dir={dir} />
           </div>
         ))}
 
         <div className="pt-2 border-t border-slate-100">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Commuter Notes</div>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+            {TERMINOLOGY.sections.commuterNotes}
+          </div>
           <NotesMarkdown md={route.body} />
         </div>
 
         {(route.sources || []).length > 0 && (
           <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-            Sources: {route.sources!.join(' · ')}
+            {TERMINOLOGY.sections.sources}: {route.sources!.join(' · ')}
           </div>
         )}
       </div>

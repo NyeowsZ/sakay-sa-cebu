@@ -1,24 +1,9 @@
-import type { AppState, Hub, VehicleFilter } from '../types.ts';
+import type { AppState, Hub } from '../types.ts';
 import { formatDistance, formatVehicleLabel } from '../utils/format.ts';
+import { getDirectionHeading, getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
 import { googleMapsPlaceUrl } from '../utils/googleMaps.ts';
 import { findPassingRoutes } from '../engine/traceMatcher.ts';
-
-const QUICK_HUB_IDS = [
-  'sm-mabolo-nbt',
-  'danao-terminal',
-  'it-park-terminal',
-  'highway-seno-mandaue',
-  'ayala-center-cebu',
-  'colon-downtown',
-];
-const RADII = [200, 400, 750];
-const VEHICLES: Array<{ id: VehicleFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'provincial_bus', label: 'Bus' },
-  { id: 'modern_puj', label: 'Modern PUJ' },
-  { id: 'multicab', label: 'Multicab' },
-  { id: 'traditional_puj', label: 'Jeep' },
-];
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 interface ExploreTabProps {
   state: AppState;
@@ -28,9 +13,10 @@ interface ExploreTabProps {
 }
 
 export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: ExploreTabProps) {
-  const quickHubs = QUICK_HUB_IDS.map((id) => state.hubs.find((h) => h.id === id)).filter(
-    (h): h is Hub => Boolean(h)
-  );
+  const { config } = state;
+  const quickHubs = config.quickHubIds
+    .map((id) => state.hubs.find((h) => h.id === id))
+    .filter((h): h is Hub => Boolean(h));
   const passing = findPassingRoutes(state.routes, state.selectedSpot, state.radiusMeters, state.vehicleFilter);
 
   const handleGps = () => {
@@ -38,11 +24,11 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
     navigator.geolocation.getCurrentPosition(
       (pos) =>
         onPatch({
-          selectedSpot: { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'My GPS Location' },
+          selectedSpot: { lat: pos.coords.latitude, lng: pos.coords.longitude, label: config.labels.gpsSpot },
           activeRouteId: null,
           hoveredRouteId: null,
         }),
-      () => alert('Could not get GPS location. Tap any spot on the map instead.')
+      () => alert(TERMINOLOGY.map.gpsError)
     );
   };
 
@@ -50,13 +36,15 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
     <div className="space-y-3">
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Quick Hubs</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {TERMINOLOGY.sections.quickHubs}
+          </span>
           <button
             type="button"
             onClick={handleGps}
             className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
           >
-            Use My GPS
+            {TERMINOLOGY.actions.useGps}
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -85,8 +73,8 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
         <div className="flex items-center gap-1">
-          <span className="text-[11px] text-slate-500 mr-1">Walk:</span>
-          {RADII.map((r) => (
+          <span className="text-[11px] text-slate-500 mr-1">{TERMINOLOGY.fields.walk}:</span>
+          {config.walkRadiiMeters.map((r) => (
             <button
               key={r}
               type="button"
@@ -102,18 +90,18 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
           ))}
         </div>
         <div className="flex flex-wrap gap-1">
-          {VEHICLES.map((v) => (
+          {config.vehicleFilterOrder.map((vid) => (
             <button
-              key={v.id}
+              key={vid}
               type="button"
-              onClick={() => onPatch({ vehicleFilter: v.id })}
+              onClick={() => onPatch({ vehicleFilter: vid })}
               className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
-                state.vehicleFilter === v.id
+                state.vehicleFilter === vid
                   ? 'bg-slate-800 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {v.label}
+              {vid === 'all' ? config.labels.allVehicles : formatVehicleLabel(vid, config, true)}
             </button>
           ))}
         </div>
@@ -124,7 +112,8 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
           <div>
             <div className="text-xs font-bold text-slate-900">{state.selectedSpot.label}</div>
             <div className="text-[11px] text-slate-500">
-              {state.selectedSpot.lat.toFixed(4)}, {state.selectedSpot.lng.toFixed(4)} · {passing.length} passing
+              {state.selectedSpot.lat.toFixed(4)}, {state.selectedSpot.lng.toFixed(4)} · {passing.length}{' '}
+              {TERMINOLOGY.fields.passingUnit}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -134,14 +123,14 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
               rel="noopener noreferrer"
               className="text-[11px] font-semibold text-indigo-600 hover:underline"
             >
-              Maps ↗
+              {TERMINOLOGY.actions.openMaps}
             </a>
             <button
               type="button"
               onClick={() => onPatch({ selectedSpot: null, activeRouteId: null, hoveredRouteId: null })}
               className="text-[11px] text-slate-500 hover:text-slate-800"
             >
-              Clear
+              {TERMINOLOGY.actions.clear}
             </button>
           </div>
         </div>
@@ -172,8 +161,10 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
                     {route.code}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{route.name}</div>
-                    <div className="text-[11px] text-slate-500 truncate">{best.directionLabel}</div>
+                    <div className="text-xs font-semibold text-slate-900 truncate">{getRouteTitle(route)}</div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {getRouteVia(route) || best.directionLabel}
+                    </div>
                   </div>
                 </div>
                 <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded shrink-0">
@@ -182,7 +173,8 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
               </div>
               <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                 <span className="truncate">
-                  Near: {best.nearestLandmark} · {directions.length > 1 ? 'Both ways' : best.directionKey}
+                  {TERMINOLOGY.fields.near} {best.nearestLandmark} ·{' '}
+                  {directions.length > 1 ? TERMINOLOGY.direction.bothWays : getDirectionHeading(route, best.directionKey)}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -195,7 +187,7 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
                       pinned ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {pinned ? 'Pinned' : 'Pin'}
+                    {pinned ? TERMINOLOGY.actions.pinned : TERMINOLOGY.actions.pin}
                   </button>
                   <button
                     type="button"
@@ -205,14 +197,14 @@ export function ExploreTab({ state, onPatch, onTogglePin, onInspectRoute }: Expl
                     }}
                     className="px-2 py-0.5 rounded-md font-semibold bg-slate-900 text-white hover:bg-slate-700"
                   >
-                    Inspect
+                    {TERMINOLOGY.actions.inspect}
                   </button>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1">
                 {(route.vehicleTypes || []).map((vt) => (
                   <span key={vt} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                    {formatVehicleLabel(vt)}
+                    {formatVehicleLabel(vt, config)}
                   </span>
                 ))}
               </div>

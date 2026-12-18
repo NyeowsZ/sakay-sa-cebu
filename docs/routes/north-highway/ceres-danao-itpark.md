@@ -1,7 +1,9 @@
 ---
 id: ceres-danao-itpark
 code: "CERES-ITP"
-name: "Ceres / Sugbo Transit (Danao – Cebu IT Park)"
+origin: "Danao"
+destination: "IT Park"
+via: "Highway Seno"
 signboard: "DANAO / MANDAUE / MABOLO / IT PARK"
 corridor: north-highway
 vehicleTypes: ["provincial_bus", "city_bus"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["danao-terminal", "compostela-plaza", "liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "it-park-terminal"]
 directions:
   outbound:
-    label: "Danao → Highway Seno → Mabolo → IT Park"
     osmRelationId: null
     routingAnchors:
       - [10.518001, 124.028374, "Danao City Terminal & Public Market"]
@@ -31,7 +32,6 @@ directions:
       - "Crossing Mabolo"
       - "Cebu IT Park Transport Terminal"
   inbound:
-    label: "IT Park → Mabolo → Highway Seno → Danao"
     osmRelationId: null
     routingAnchors:
       - [10.331739, 123.906563, "Cebu IT Park Transport Terminal"]

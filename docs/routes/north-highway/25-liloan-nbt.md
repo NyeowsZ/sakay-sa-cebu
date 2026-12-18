@@ -1,7 +1,8 @@
 ---
 id: 25-liloan-nbt
 code: "25"
-name: "Liloan – North Bus Terminal"
+origin: "Liloan"
+destination: "SM Mabolo"
 signboard: "25 LILOAN / SM / NBT"
 corridor: north-highway
 vehicleTypes: ["multicab", "modern_puj"]
@@ -13,7 +14,6 @@ fare: null
 hubs: ["liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Liloan → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.400287, 124.000058, "Liloan Poblacion Highway"]
@@ -27,7 +27,6 @@ directions:
       - "Highway Seno Junction"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Liloan"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]

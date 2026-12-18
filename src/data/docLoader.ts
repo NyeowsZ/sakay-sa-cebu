@@ -1,5 +1,5 @@
 import yaml from 'js-yaml';
-import type { Hub, Landmark, LatLngTuple, Route, TransitData } from '../types.ts';
+import type { AppConfig, Hub, Landmark, LatLngTuple, Route, TransitData } from '../types.ts';
 
 interface ManifestDoc {
   hubs?: string[];
@@ -28,15 +28,20 @@ async function fetchDoc<T extends Record<string, unknown>>(path: string): Promis
 }
 
 export async function loadTransitDocs(): Promise<TransitData> {
-  const [manifestRes, polyRes, lmRes] = await Promise.all([
+  const [manifestRes, configRes, polyRes, lmRes] = await Promise.all([
     fetch('./docs/manifest.json'),
+    fetch('./docs/config.json'),
     fetch('./docs/polylines.json').catch(() => null),
     fetch('./docs/landmarks.json').catch(() => null),
   ]);
   if (!manifestRes.ok) {
     throw new Error(`Failed to load docs/manifest.json (${manifestRes.status})`);
   }
+  if (!configRes.ok) {
+    throw new Error(`Failed to load docs/config.json (${configRes.status})`);
+  }
   const manifest = (await manifestRes.json()) as ManifestDoc;
+  const config = (await configRes.json()) as AppConfig;
   const polylines = polyRes && polyRes.ok ? ((await polyRes.json()) as PolylinesMap) : {};
   const landmarks = lmRes && lmRes.ok ? ((await lmRes.json()) as Landmark[]) : [];
 
@@ -56,5 +61,5 @@ export async function loadTransitDocs(): Promise<TransitData> {
     }
   }
 
-  return { hubs, routes, landmarks };
+  return { hubs, routes, landmarks, config };
 }

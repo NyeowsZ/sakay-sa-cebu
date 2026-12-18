@@ -1,7 +1,9 @@
 ---
 id: 17b-apas-itpark-carbon
 code: "17B"
-name: "Apas / IT Park – JY – Escario – Fuente – Carbon"
+origin: "Apas"
+destination: "Carbon"
+via: "IT Park & Fuente"
 signboard: "17B APAS / IT PARK / FUENTE / CARBON"
 corridor: cebu-city
 vehicleTypes: ["traditional_puj", "modern_puj"]
@@ -13,7 +15,6 @@ fare: null
 hubs: ["it-park-terminal", "colon-downtown"]
 directions:
   outbound:
-    label: "Apas → IT Park → JY Square → Escario → Fuente → Carbon"
     osmRelationId: 3177015
     routingAnchors:
       - [10.340560, 123.906360, "Apas (Camp Lapu-Lapu)"]
@@ -30,7 +31,6 @@ directions:
       - "Osmeña Blvd / Colon"
       - "Carbon Public Market"
   inbound:
-    label: "Carbon → Fuente → Escario → JY Square → IT Park → Apas"
     osmRelationId: null
     routingAnchors:
       - [10.292038, 123.897814, "Carbon Public Market"]

@@ -1,5 +1,7 @@
 import type { AppState } from '../types.ts';
 import { compareTrace } from '../engine/traceMatcher.ts';
+import { getRouteTitle, getRouteVia } from '../utils/routeNaming.ts';
+import { TERMINOLOGY } from '../config/terminology.ts';
 
 interface TraceTabProps {
   state: AppState;
@@ -26,18 +28,20 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
     <div className="space-y-3">
       <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trace A ↔ B</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {TERMINOLOGY.sections.tripFinder}
+          </span>
           <button
             type="button"
             onClick={() => onPatch({ traceFrom: state.traceTo, traceTo: state.traceFrom, tracePair: null })}
             className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
           >
-            ⇅ Swap
+            {TERMINOLOGY.actions.swap}
           </button>
         </div>
         <div className="space-y-1.5">
           <label className="block">
-            <span className="text-[10px] font-bold uppercase text-blue-600">From (A)</span>
+            <span className="text-[10px] font-bold uppercase text-blue-600">{TERMINOLOGY.fields.from}</span>
             <select
               value={state.traceFrom?.hubId || ''}
               onChange={(e) => setHubSpot('traceFrom', e.target.value)}
@@ -51,7 +55,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
             </select>
           </label>
           <label className="block">
-            <span className="text-[10px] font-bold uppercase text-amber-600">To (B)</span>
+            <span className="text-[10px] font-bold uppercase text-amber-600">{TERMINOLOGY.fields.to}</span>
             <select
               value={state.traceTo?.hubId || ''}
               onChange={(e) => setHubSpot('traceTo', e.target.value)}
@@ -69,13 +73,13 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
 
       {state.tracePair && (
         <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 flex items-center justify-between text-xs">
-          <span className="font-medium text-indigo-900">Isolating selected Blue + Amber pair</span>
+          <span className="font-medium text-indigo-900">{TERMINOLOGY.status.isolatingPair}</span>
           <button
             type="button"
             onClick={() => onPatch({ tracePair: null })}
             className="font-semibold text-indigo-700 hover:underline"
           >
-            Show all
+            {TERMINOLOGY.actions.showAll}
           </button>
         </div>
       )}
@@ -83,7 +87,9 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
       <div className="space-y-1.5">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-          <span className="text-xs font-bold text-slate-800">Direct Rides ({directRoutes.length})</span>
+          <span className="text-xs font-bold text-slate-800">
+            {TERMINOLOGY.sections.directRides} ({directRoutes.length})
+          </span>
         </div>
         {directRoutes.length ? (
           directRoutes.map(({ route }) => (
@@ -95,28 +101,31 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                 <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold text-white bg-emerald-600 mr-1.5">
                   {route.code}
                 </span>
-                <span className="text-xs font-semibold text-slate-900">{route.name}</span>
+                <span className="text-xs font-semibold text-slate-900">{getRouteTitle(route)}</span>
+                {getRouteVia(route) && (
+                  <span className="text-[11px] text-slate-500 ml-1.5">{getRouteVia(route)}</span>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => onInspectRoute(route.id)}
                 className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white ring-1 ring-emerald-200 text-emerald-800 shrink-0"
               >
-                Inspect
+                {TERMINOLOGY.actions.inspect}
               </button>
             </div>
           ))
         ) : (
-          <p className="text-[11px] text-slate-500 pl-4">
-            No single-ride jeep/bus reaches both — use a transfer hub below.
-          </p>
+          <p className="text-[11px] text-slate-500 pl-4">{TERMINOLOGY.status.noDirectRides}</p>
         )}
       </div>
 
       <div className="space-y-2 pt-1 border-t border-slate-100">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-800">Transfer Hubs ({overlapHubs.length})</span>
-          <span className="text-[11px] text-slate-400">Tap hub to isolate pair</span>
+          <span className="text-xs font-bold text-slate-800">
+            {TERMINOLOGY.sections.transferHubs} ({overlapHubs.length})
+          </span>
+          <span className="text-[11px] text-slate-400">{TERMINOLOGY.status.tapHubHint}</span>
         </div>
         {overlapHubs.map((oh) => (
           <button
@@ -130,14 +139,14 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900">{oh.hub.shortName}</span>
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                {oh.fromRouteIds.length} → {oh.toRouteIds.length}
+                {oh.fromRouteIds.length} + {oh.toRouteIds.length}
               </span>
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               <span className="text-blue-700 font-medium">
                 {oh.fromRouteIds.map((id) => state.routes.find((r) => r.id === id)?.code).join(', ')}
               </span>
-              <span className="mx-1 text-slate-400">→</span>
+              <span className="mx-1 text-slate-400">{TERMINOLOGY.fields.thenJoiner}</span>
               <span className="text-amber-700 font-medium">
                 {oh.toRouteIds.map((id) => state.routes.find((r) => r.id === id)?.code).join(', ')}
               </span>
@@ -150,7 +159,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
         <div className="space-y-1">
           <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-blue-600" />
-            From A ({fromRoutes.length})
+            {TERMINOLOGY.sections.firstLeg} ({fromRoutes.length})
           </div>
           {fromRoutes.map(({ route }) => (
             <button
@@ -166,14 +175,14 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {route.code} · {route.name}
+              {route.code} · {getRouteTitle(route)}
             </button>
           ))}
         </div>
         <div className="space-y-1">
           <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
-            To B ({toRoutes.length})
+            {TERMINOLOGY.sections.secondLeg} ({toRoutes.length})
           </div>
           {toRoutes.map(({ route }) => (
             <button
@@ -189,7 +198,7 @@ export function TraceTab({ state, onPatch, onInspectRoute }: TraceTabProps) {
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {route.code} · {route.name}
+              {route.code} · {getRouteTitle(route)}
             </button>
           ))}
         </div>

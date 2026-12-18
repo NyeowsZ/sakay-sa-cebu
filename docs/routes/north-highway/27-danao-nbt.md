@@ -1,7 +1,8 @@
 ---
 id: 27-danao-nbt
 code: "27"
-name: "Danao – North Bus Terminal / SM Mabolo"
+origin: "Danao"
+destination: "SM Mabolo"
 signboard: "27 DANAO / SM MABOLO / NBT"
 corridor: north-highway
 vehicleTypes: ["multicab", "modern_puj"]
@@ -13,7 +14,6 @@ fare: null
 hubs: ["danao-terminal", "compostela-plaza", "liloan-highway", "sm-consolacion", "pacific-mall-mandaue", "highway-seno-mandaue", "sm-mabolo-nbt"]
 directions:
   outbound:
-    label: "Danao → SM Mabolo / NBT"
     osmRelationId: null
     routingAnchors:
       - [10.518001, 124.028374, "Danao City Terminal & Public Market"]
@@ -29,7 +29,6 @@ directions:
       - "Highway Seno Junction"
       - "SM City Cebu / North Bus Terminal"
   inbound:
-    label: "SM Mabolo / NBT → Danao"
     osmRelationId: null
     routingAnchors:
       - [10.311468, 123.921263, "SM City Cebu / North Bus Terminal"]
