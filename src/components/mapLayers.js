@@ -327,17 +327,27 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       const h = snapLandmarkToPath(lat, lng, m.latlngs);
       return h && h.distMeters <= 140;
     });
+    const zoom = map ? map.getZoom() : 12;
+    const zScale = Math.max(0, Math.min(1, (zoom - 10) / 5));
+    const maxTrunkW = 5.5 + zScale * 9.5;
+    const casingAdd = 1.8 + zScale * 2.5;
+    const rimAdd = 0.5 + zScale * 0.7;
+    const flowW = 1.0 + zScale * 0.9;
+    const laneOverlap = 0.2 + zScale * 0.15;
+
     for (const run of mergedRuns) {
       const { pts, colors, routes, hasOut, hasIn } = run;
       const hasBothDirs = hasOut && hasIn;
       const count = Math.max(1, colors.length);
-      const trunkW = Math.min(16, Math.max(hasBothDirs ? 10 : 7, count * 2.8));
+      const minTrunkW = (hasBothDirs ? 4.8 : 3.8) + zScale * (hasBothDirs ? 4.6 : 3.0);
+      const targetPerLane = 1.3 + zScale * 1.5;
+      const trunkW = Math.min(maxTrunkW, Math.max(minTrunkW, count * targetPerLane));
       const laneW = trunkW / count;
 
       // Crisp white outer casing + subtle dark rim so all colors pop on Clean & Satellite
       L.polyline(pts, {
         color: '#ffffff',
-        weight: trunkW + 4.4,
+        weight: trunkW + casingAdd,
         opacity: 0.94,
         lineCap: 'round',
         lineJoin: 'round',
@@ -345,7 +355,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       }).addTo(routeLayer);
       L.polyline(pts, {
         color: '#0f172a',
-        weight: trunkW + 1.2,
+        weight: trunkW + rimAdd,
         opacity: 0.22,
         lineCap: 'round',
         lineJoin: 'round',
@@ -357,7 +367,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         const laneOffset = -trunkW / 2 + laneW * (i + 0.5);
         L.polyline(count > 1 ? offsetPathPx(map, pts, laneOffset) : pts, {
           color: colors[i],
-          weight: count > 1 ? laneW + 0.35 : trunkW,
+          weight: count > 1 ? laneW + laneOverlap : trunkW,
           opacity: 0.96,
           lineCap: 'round',
           lineJoin: 'round',
@@ -367,10 +377,10 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
 
       // Opposite-direction subtle pulses inside the same wider container
       if (hasBothDirs) {
-        const flowOffset = Math.max(2.3, trunkW * 0.24);
+        const flowOffset = Math.max(1.1, trunkW * 0.24);
         L.polyline(offsetPathPx(map, pts, -flowOffset), {
           color: '#ffffff',
-          weight: 1.9,
+          weight: flowW,
           opacity: 0.88,
           dashArray: '4 24',
           lineCap: 'round',
@@ -379,7 +389,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
         }).addTo(routeLayer);
         L.polyline(offsetPathPx(map, pts, flowOffset), {
           color: '#ffffff',
-          weight: 1.9,
+          weight: flowW,
           opacity: 0.88,
           dashArray: '4 24',
           lineCap: 'round',
@@ -389,7 +399,7 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
       } else {
         L.polyline(pts, {
           color: '#ffffff',
-          weight: 1.9,
+          weight: flowW,
           opacity: 0.8,
           dashArray: '4 24',
           lineCap: 'round',
