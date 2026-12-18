@@ -27,21 +27,12 @@
     .hub-pulse { animation: pulseRing 1.8s ease-in-out infinite; transform-origin: center; }
     @keyframes routeFlow {
       from { stroke-dashoffset: 0; }
-      to { stroke-dashoffset: -28; }
+      to { stroke-dashoffset: -36; }
     }
-    @keyframes routeFlowHead {
-      from { stroke-dashoffset: -7; }
-      to { stroke-dashoffset: -35; }
-    }
-    @keyframes routeFlowRev {
-      from { stroke-dashoffset: 0; }
-      to { stroke-dashoffset: 28; }
-    }
-    .route-flow { animation: routeFlow 1.7s linear infinite; pointer-events: none; }
-    .route-flow-head { animation: routeFlowHead 1.7s linear infinite; pointer-events: none; }
-    .route-flow-rev { animation: routeFlowRev 1.7s linear infinite; pointer-events: none; }
+    .route-flow { animation: routeFlow 2.4s linear infinite; pointer-events: none; }
+    .route-flow-in { animation: routeFlow 2.7s linear infinite; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) {
-      .route-flow, .route-flow-head, .route-flow-rev { animation: none; }
+      .route-flow, .route-flow-in { animation: none; }
     }
     .hub-tooltip {
       background: #0f172a; color: #f8fafc; border: none; border-radius: 6px;

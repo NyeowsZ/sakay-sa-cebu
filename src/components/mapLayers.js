@@ -20,255 +20,6 @@ function snapLandmarkToPath(lat, lng, latlngs) {
   return bestPt ? { distMeters: Math.sqrt(bestD2), pt: bestPt } : null;
 }
 
-const LAT_M = 111320;
-const LNG_M = 109500;
-const OVERLAP_CELL = 0.0005; // ~55m grid cell at Cebu latitude (covers MATCH_DIST & CLAIM_DIST)
-const SAMPLE_STEP_M = 35;    // Guarantee overlapping segments never miss each other
-const MATCH_DIST_M = 48;     // Catch opposite carriageways of divided highways
-const MATCH_DIST2 = MATCH_DIST_M * MATCH_DIST_M;
-const CLAIM_DIST2 = 52 * 52;
-const MIN_RUN_LEN_M = 55;    // Skip brief crossroad intersections
-
-function cellCoord(lat, lng) {
-  return [Math.round(lat / OVERLAP_CELL), Math.round(lng / OVERLAP_CELL)];
-}
-
-function dist2Meters(aLat, aLng, bLat, bLng) {
-  const dy = (aLat - bLat) * LAT_M;
-  const dx = (aLng - bLng) * LNG_M;
-  return dx * dx + dy * dy;
-}
-
-function densifyPath(latlngs, stepM = SAMPLE_STEP_M) {
-  if (latlngs.length < 2) return latlngs;
-  const out = [latlngs[0]];
-  for (let i = 1; i < latlngs.length; i++) {
-    const [aLat, aLng] = latlngs[i - 1];
-    const [bLat, bLng] = latlngs[i];
-    const len = Math.sqrt(dist2Meters(aLat, aLng, bLat, bLng));
-    const steps = Math.max(1, Math.ceil(len / stepM));
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps;
-      out.push([aLat + (bLat - aLat) * t, aLng + (bLng - aLng) * t]);
-    }
-  }
-  return out;
-}
-
-function simplifyRun(pts, tolM = 1.8) {
-  if (pts.length <= 2) return pts;
-  const tol2 = tolM * tolM;
-  const out = [pts[0]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const prev = out[out.length - 1];
-    const cur = pts[i];
-    const next = pts[i + 1];
-    const abx = (next[1] - prev[1]) * LNG_M;
-    const aby = (next[0] - prev[0]) * LAT_M;
-    const apx = (cur[1] - prev[1]) * LNG_M;
-    const apy = (cur[0] - prev[0]) * LAT_M;
-    const ab2 = abx * abx + aby * aby;
-    const t = ab2 === 0 ? 0 : Math.max(0, Math.min(1, (apx * abx + apy * aby) / ab2));
-    const dx = apx - abx * t;
-    const dy = apy - aby * t;
-    if (dx * dx + dy * dy > tol2) out.push(cur);
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
-
-function pathLengthMeters(pts) {
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) {
-    len += Math.sqrt(dist2Meters(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
-  }
-  return len;
-}
-
-function offsetPathPx(map, latlngs, offsetPx) {
-  if (!map || !offsetPx || latlngs.length < 2) return latlngs;
-  const raw = latlngs.map((ll) => map.latLngToLayerPoint(ll));
-  const pts = [raw[0]];
-  for (let i = 1; i < raw.length; i++) {
-    const prev = pts[pts.length - 1];
-    if (Math.hypot(raw[i].x - prev.x, raw[i].y - prev.y) >= 0.05) pts.push(raw[i]);
-  }
-  if (pts.length < 2) return latlngs;
-
-  const segNormals = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const dx = pts[i + 1].x - pts[i].x;
-    const dy = pts[i + 1].y - pts[i].y;
-    const len = Math.hypot(dx, dy) || 1;
-    segNormals.push([-dy / len, dx / len]);
-  }
-
-  const out = [];
-  for (let i = 0; i < pts.length; i++) {
-    let nx, ny, scale = 1;
-    if (i === 0) {
-      [nx, ny] = segNormals[0];
-    } else if (i === pts.length - 1) {
-      [nx, ny] = segNormals[segNormals.length - 1];
-    } else {
-      const n0 = segNormals[i - 1];
-      const n1 = segNormals[i];
-      const bx = n0[0] + n1[0];
-      const by = n0[1] + n1[1];
-      const blen = Math.hypot(bx, by);
-      if (blen < 1e-3) {
-        [nx, ny] = n1;
-      } else {
-        nx = bx / blen;
-        ny = by / blen;
-        const dot = Math.max(0.45, nx * n1[0] + ny * n1[1]);
-        scale = Math.min(2.2, 1 / dot);
-      }
-    }
-    const p = map.layerPointToLatLng([pts[i].x + nx * offsetPx * scale, pts[i].y + ny * offsetPx * scale]);
-    out.push([p.lat, p.lng]);
-  }
-  return out;
-}
-
-let cachedMergedKey = '';
-let cachedMergedRuns = [];
-
-function buildMergedRuns(slots) {
-  const routeIdsSeen = new Set(slots.map((s) => s.item.route.id));
-  if (routeIdsSeen.size < 2) return [];
-
-  const cacheKey = slots.map((s) => `${s.item.route.id}:${s.dirKey}:${s.item.color}:${s.rawLatLngs.length}`).join('|');
-  if (cacheKey === cachedMergedKey) return cachedMergedRuns;
-
-  const grid = new Map();
-  const routeMeta = new Map();
-  const denseSlots = [];
-
-  for (const s of slots) {
-    const rid = s.item.route.id;
-    if (!routeMeta.has(rid)) {
-      routeMeta.set(rid, { id: rid, code: s.item.route.code, name: s.item.route.name, color: s.item.color });
-    }
-    const densePts = densifyPath(s.rawLatLngs);
-    denseSlots.push({ rid, dirKey: s.dirKey, pts: densePts });
-    for (let i = 0; i < densePts.length; i++) {
-      const [lat, lng] = densePts[i];
-      const [r, c] = cellCoord(lat, lng);
-      const key = `${r}:${c}`;
-      let list = grid.get(key);
-      if (!list) { list = []; grid.set(key, list); }
-      list.push([lat, lng, rid, s.dirKey]);
-    }
-  }
-
-  const getPointInfo = (lat, lng) => {
-    const [r, c] = cellCoord(lat, lng);
-    const routes = new Set();
-    const dirs = new Set();
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const list = grid.get(`${r + dr}:${c + dc}`);
-        if (!list) continue;
-        for (let k = 0; k < list.length; k++) {
-          const pt = list[k];
-          if (dist2Meters(lat, lng, pt[0], pt[1]) <= MATCH_DIST2) {
-            routes.add(pt[2]);
-            dirs.add(pt[3]);
-          }
-        }
-      }
-    }
-    if (routes.size < 2) return null;
-    const sortedRoutes = [...routes]
-      .map((id) => routeMeta.get(id))
-      .filter(Boolean)
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    const sig = sortedRoutes.map((rm) => rm.id).join(',');
-    const colors = [...new Set(sortedRoutes.map((rm) => rm.color).filter(Boolean))];
-    return { sig, colors, routes: sortedRoutes, dirs };
-  };
-
-  // Exact radius spatial claim grid — committed PER SLOT so splits never punch holes in themselves
-  const claimedGrid = new Map();
-  const isClaimed = (lat, lng) => {
-    const [r, c] = cellCoord(lat, lng);
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const list = claimedGrid.get(`${r + dr}:${c + dc}`);
-        if (!list) continue;
-        for (let k = 0; k < list.length; k++) {
-          if (dist2Meters(lat, lng, list[k][0], list[k][1]) <= CLAIM_DIST2) return true;
-        }
-      }
-    }
-    return false;
-  };
-  const addClaimed = (pts) => {
-    for (let i = 0; i < pts.length; i++) {
-      const [lat, lng] = pts[i];
-      const [r, c] = cellCoord(lat, lng);
-      const key = `${r}:${c}`;
-      let list = claimedGrid.get(key);
-      if (!list) { list = []; claimedGrid.set(key, list); }
-      list.push([lat, lng]);
-    }
-  };
-
-  const runs = [];
-  for (const ds of denseSlots) {
-    const pts = ds.pts;
-    const slotClaims = [];
-    let current = [];
-    let meta = null;
-
-    const flushRun = () => {
-      if (current.length >= 2 && meta && pathLengthMeters(current) >= MIN_RUN_LEN_M) {
-        runs.push({ pts: simplifyRun(current), colors: meta.colors, routes: meta.routes, hasOut: meta.hasOut, hasIn: meta.hasIn });
-        slotClaims.push(current);
-      }
-      current = [];
-    };
-
-    for (let i = 0; i < pts.length; i++) {
-      const [lat, lng] = pts[i];
-      if (isClaimed(lat, lng)) {
-        // Bridge endpoint into current run so adjacent segments stay visually connected
-        if (meta && current.length >= 1) current.push(pts[i]);
-        flushRun();
-        meta = null;
-        continue;
-      }
-      const info = getPointInfo(lat, lng);
-      if (info) {
-        if (!meta) {
-          meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
-          current = [pts[i]];
-        } else if (info.sig === meta.sig) {
-          meta.hasOut = meta.hasOut || info.dirs.has('outbound');
-          meta.hasIn = meta.hasIn || info.dirs.has('inbound');
-          current.push(pts[i]);
-        } else {
-          // Bridge seamlessly to the next route set with zero gap
-          current.push(pts[i]);
-          flushRun();
-          meta = { sig: info.sig, colors: info.colors, routes: info.routes, hasOut: info.dirs.has('outbound'), hasIn: info.dirs.has('inbound') };
-          current = [pts[i]];
-        }
-      } else {
-        flushRun();
-        meta = null;
-      }
-    }
-    flushRun();
-    for (const seg of slotClaims) addClaimed(seg);
-  }
-
-  cachedMergedKey = cacheKey;
-  cachedMergedRuns = runs;
-  return runs;
-}
-
 export function buildRenderSpec(state) {
   const routesToDraw = [];
   let overlapHubs = [];
@@ -277,15 +28,15 @@ export function buildRenderSpec(state) {
     const trace = compareTrace(state.routes, state.hubs, state.traceFrom, state.traceTo, state.radiusMeters, state.vehicleFilter);
     overlapHubs = trace.overlapHubs;
     for (const d of trace.directRoutes) {
-      routesToDraw.push({ route: d.route, color: '#10b981', weight: 5, opacity: 0.92, role: 'Direct' });
+      routesToDraw.push({ route: d.route, color: '#10b981', weight: 4.5, opacity: 0.9, role: 'Direct' });
     }
     for (const m of trace.fromRoutes) {
       if (state.tracePair && state.tracePair.fromRouteId && state.tracePair.fromRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4.5, opacity: 0.85, role: 'From A' });
+      routesToDraw.push({ route: m.route, color: '#2563eb', weight: 4, opacity: 0.85, role: 'From A' });
     }
     for (const m of trace.toRoutes) {
       if (state.tracePair && state.tracePair.toRouteId && state.tracePair.toRouteId !== m.route.id) continue;
-      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4.5, opacity: 0.85, role: 'To B', dashArray: '6 4' });
+      routesToDraw.push({ route: m.route, color: '#d97706', weight: 4, opacity: 0.85, role: 'To B', dashArray: '6 4' });
     }
   } else {
     const shownIds = new Set([...state.pinnedRouteIds]);
@@ -295,7 +46,7 @@ export function buildRenderSpec(state) {
     if (state.activeTab === 'explore' && state.selectedSpot && shownIds.size === 0) {
       const passing = findPassingRoutes(state.routes, state.selectedSpot, state.radiusMeters, state.vehicleFilter);
       for (const m of passing) {
-        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.72, role: 'Passing' });
+        routesToDraw.push({ route: m.route, color: m.route.color, weight: 3.5, opacity: 0.78, role: 'Passing' });
       }
     } else {
       for (const id of shownIds) {
@@ -305,8 +56,8 @@ export function buildRenderSpec(state) {
         routesToDraw.push({
           route,
           color: route.color,
-          weight: emphasized ? 5.5 : 4,
-          opacity: emphasized ? 0.95 : 0.8,
+          weight: emphasized ? 5 : 3.8,
+          opacity: emphasized ? 0.96 : 0.82,
           role: 'Pinned',
         });
       }
@@ -324,6 +75,7 @@ function buildRouteCardsHtml(routes) {
     seen.add(r.id);
     unique.push(r);
   }
+  unique.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   return `<div class="route-hover-stack">${unique.map((r) => `
     <div class="route-hover-card">
       <span class="route-hover-badge" style="background:${escapeHtml(r.color)}">${escapeHtml(r.code)}</span>
@@ -331,38 +83,21 @@ function buildRouteCardsHtml(routes) {
     </div>`).join('')}</div>`;
 }
 
-function addCometFlow(L, layer, latlngs, opts = {}) {
-  const { weight = 1.6, opacity = 0.85, reverse = false } = opts;
-  L.polyline(latlngs, {
-    color: '#ffffff',
-    weight,
-    opacity: opacity * 0.36,
-    dashArray: '10 18',
-    lineCap: 'round',
-    interactive: false,
-    className: reverse ? 'route-flow-rev' : 'route-flow',
-  }).addTo(layer);
-  L.polyline(latlngs, {
-    color: '#ffffff',
-    weight: weight + 0.15,
-    opacity,
-    dashArray: '3 25',
-    lineCap: 'round',
-    interactive: false,
-    className: reverse ? 'route-flow-rev' : 'route-flow-head',
-  }).addTo(layer);
-}
-
 export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspect, map) {
   routeLayer.clearLayers();
   markerLayer.clearLayers();
   const { routesToDraw, overlapHubs } = buildRenderSpec(state);
+
+  const zoom = map ? map.getZoom() : 12;
+  const zScale = Math.max(0, Math.min(1, (zoom - 10) / 5));
+  const widthCap = 3.2 + zScale * 2.4;
 
   const focusId = state.hoveredRouteId || state.activeRouteId;
   const hasSpotlight = Boolean(focusId && routesToDraw.length > 1 && routesToDraw.some((r) => r.route.id === focusId));
   const ordered = hasSpotlight
     ? [...routesToDraw.filter((r) => r.route.id !== focusId), ...routesToDraw.filter((r) => r.route.id === focusId)]
     : routesToDraw;
+
   const allPoints = [];
   const drawnMeta = [];
   const slots = [];
@@ -384,23 +119,36 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     }
   }
 
-  const zoom = map ? map.getZoom() : 12;
-  const mergedRuns = !hasSpotlight ? buildMergedRuns(slots) : [];
-
   for (let s = 0; s < slots.length; s++) {
     const { item, dirKey, dir, anchors, rawLatLngs: latlngs, isFirstDir } = slots[s];
     const { route, color, weight, opacity, dashArray } = item;
     const isFocused = focusId === route.id;
     const isDimmed = hasSpotlight && !isFocused;
     const isInspected = state.activeRouteId === route.id;
-    const strokeW = isFocused ? weight + 1 : weight;
+    const baseW = Math.min(widthCap, weight);
+    const strokeW = isFocused ? baseW + 1.2 : baseW;
+
+    // Soft white halo only behind the focused route so it lifts cleanly off the map
+    if (isFocused) {
+      L.polyline(latlngs, {
+        color: '#ffffff',
+        weight: strokeW + 3.5,
+        opacity: 0.9,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(routeLayer);
+    }
 
     const line = L.polyline(latlngs, {
       color,
       weight: strokeW,
-      opacity: isDimmed ? 0.18 : (isFocused ? 0.96 : opacity),
-      dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '5 5' : undefined),
+      opacity: isDimmed ? 0.14 : (isFocused ? 0.98 : opacity),
+      lineCap: 'round',
+      lineJoin: 'round',
+      dashArray: dashArray || (dirKey === 'inbound' && isInspected ? '6 5' : undefined),
     });
+
     const baseCard = buildRouteCardsHtml([{ id: route.id, code: route.code, name: route.name, color }]);
     line.bindTooltip(baseCard, { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
     line.on('mousemove', (e) => {
@@ -416,11 +164,17 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     });
     line.addTo(routeLayer);
 
-    if (!isDimmed) {
-      addCometFlow(L, routeLayer, latlngs, {
-        weight: Math.max(1.2, strokeW - 1.8),
-        opacity: isInspected || isFocused ? 0.88 : 0.62,
-      });
+    // Calm minimalist single-dash pulse (no trailing tail, no clutter)
+    if (!isDimmed && (isFocused || isInspected || slots.length <= 6 || isFirstDir)) {
+      L.polyline(latlngs, {
+        color: '#ffffff',
+        weight: Math.max(1.1, strokeW * 0.42),
+        opacity: isInspected || isFocused ? 0.85 : 0.46,
+        dashArray: '3 33',
+        lineCap: 'round',
+        interactive: false,
+        className: dirKey === 'inbound' ? 'route-flow-in' : 'route-flow',
+      }).addTo(routeLayer);
     }
 
     if (isInspected) {
@@ -439,99 +193,6 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
             .addTo(markerLayer);
         }
       }
-    }
-  }
-
-  if (!hasSpotlight) {
-    const hitRoutesAt = (lat, lng) => drawnMeta.filter((m) => {
-      const h = snapLandmarkToPath(lat, lng, m.latlngs);
-      return h && h.distMeters <= 140;
-    });
-    const zScale = Math.max(0, Math.min(1, (zoom - 10) / 5));
-    const maxTrunkW = 5.5 + zScale * 9.5;
-    const casingAdd = 1.8 + zScale * 2.5;
-    const rimAdd = 0.5 + zScale * 0.7;
-    const laneOverlap = 0.2 + zScale * 0.15;
-
-    for (const run of mergedRuns) {
-      const { pts, colors, routes, hasOut, hasIn } = run;
-      const hasBothDirs = hasOut && hasIn;
-      const count = Math.max(1, colors.length);
-      const minTrunkW = (hasBothDirs ? 4.8 : 3.8) + zScale * (hasBothDirs ? 4.6 : 3.0);
-      const targetPerLane = 1.3 + zScale * 1.5;
-      const trunkW = Math.min(maxTrunkW, Math.max(minTrunkW, count * targetPerLane));
-      const laneW = trunkW / count;
-
-      // Crisp white outer casing + subtle dark rim so all colors pop on Clean & Satellite
-      L.polyline(pts, {
-        color: '#ffffff',
-        weight: trunkW + casingAdd,
-        opacity: 0.94,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-      }).addTo(routeLayer);
-      L.polyline(pts, {
-        color: '#0f172a',
-        weight: trunkW + rimAdd,
-        opacity: 0.22,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-      }).addTo(routeLayer);
-
-      // Welded side-by-side color lanes derived from the single merged centerline
-      for (let i = 0; i < count; i++) {
-        const laneOffset = -trunkW / 2 + laneW * (i + 0.5);
-        L.polyline(count > 1 ? offsetPathPx(map, pts, laneOffset) : pts, {
-          color: colors[i],
-          weight: count > 1 ? laneW + laneOverlap : trunkW,
-          opacity: 0.96,
-          lineCap: 'round',
-          lineJoin: 'round',
-          interactive: false,
-        }).addTo(routeLayer);
-      }
-
-      // Smooth sliding comet flow: divided 2-lane opposite comets at zoom >= 12, calm single glow zoomed out
-      const flowW = 1.0 + zScale * 0.9;
-      if (hasBothDirs && zoom >= 12) {
-        L.polyline(pts, {
-          color: 'rgba(255,255,255,0.6)',
-          weight: 0.9,
-          dashArray: '4 5',
-          interactive: false,
-        }).addTo(routeLayer);
-        const flowOffset = Math.max(1.6, trunkW * 0.25);
-        addCometFlow(L, routeLayer, offsetPathPx(map, pts, -flowOffset), { weight: flowW, opacity: 0.9 });
-        addCometFlow(L, routeLayer, offsetPathPx(map, pts, flowOffset), { weight: flowW, opacity: 0.9, reverse: true });
-      } else {
-        addCometFlow(L, routeLayer, pts, {
-          weight: flowW,
-          opacity: hasBothDirs ? 0.68 : 0.85,
-          reverse: hasIn && !hasOut,
-        });
-      }
-
-      // Invisible hit target on top for smooth sticky tooltip & click-to-inspect
-      const hitLine = L.polyline(pts, {
-        color: '#000000',
-        weight: trunkW + 6,
-        opacity: 0,
-        lineCap: 'round',
-        lineJoin: 'round',
-      });
-      hitLine.bindTooltip(buildRouteCardsHtml(routes), { sticky: true, className: 'route-cards-tooltip', offset: [12, 0] });
-      hitLine.on('mousemove', (e) => {
-        const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
-        if (hits.length > 0) hitLine.setTooltipContent(buildRouteCardsHtml(hits));
-      });
-      hitLine.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        const hits = hitRoutesAt(e.latlng.lat, e.latlng.lng);
-        if (hits.length > 0) onInspect(hits[0].id);
-      });
-      hitLine.addTo(routeLayer);
     }
   }
 
