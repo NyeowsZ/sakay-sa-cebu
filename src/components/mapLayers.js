@@ -164,8 +164,8 @@ export function drawRoutesAndMarkers(L, routeLayer, markerLayer, state, onInspec
     });
     line.addTo(routeLayer);
 
-    // Crisp minimalist single-dash directional pulse
-    if (!isDimmed && (isFocused || isInspected || slots.length <= 8 || isFirstDir)) {
+    // Crisp minimalist single-dash directional pulse (both directions animate when visible)
+    if (!isDimmed) {
       L.polyline(latlngs, {
         color: '#ffffff',
         weight: Math.max(1.5, strokeW * 0.56),
