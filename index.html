@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sakay sa Cebu — Trace-to-Trace Transit Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .leaflet-container { font-family: inherit; background: #f1f5f9; }
+    .leaflet-container img.leaflet-tile { width: 257px !important; height: 257px !important; }
+    .map-clean-tiles .leaflet-tile-pane { filter: saturate(0.55) contrast(0.96) brightness(1.03); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.45); opacity: 0.25; }
+      100% { transform: scale(0.95); opacity: 0.9; }
+    }
+    .hub-pulse { animation: pulseRing 1.8s ease-in-out infinite; transform-origin: center; }
+    @keyframes routeFlow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -28; }
+    }
+    .route-flow { animation: routeFlow 1.8s linear infinite; pointer-events: none; }
+    .route-flow-in { animation: routeFlow 2.1s linear infinite; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .route-flow, .route-flow-in { animation: none; }
+    }
+    .hub-tooltip {
+      background: #0f172a; color: #f8fafc; border: none; border-radius: 6px;
+      padding: 3px 8px; font-size: 11px; font-weight: 600; box-shadow: 0 4px 12px rgba(15,23,42,.2);
+    }
+    .hub-tooltip::before { display: none; }
+    .landmark-pill {
+      display: none;
+      background: rgba(255,255,255,0.92); color: #0f172a; border: 1px solid rgba(148,163,184,0.45);
+      border-radius: 9999px; padding: 1px 6px; font-size: 10px; font-weight: 600;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.18); pointer-events: none; white-space: nowrap;
+    }
+    .map-sat-mode .landmark-pill { display: block; }
+    .landmark-pill::before { display: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased overflow-hidden h-screen w-screen">
+  <div id="app" class="h-full w-full flex items-center justify-center text-sm text-slate-500">
+    Loading Cebu transit network…
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

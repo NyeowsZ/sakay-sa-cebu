@@ -1,0 +1,18 @@
+[
+  { "name": "Guinsay", "lat": 10.54679, "lng": 124.02378 },
+  { "name": "Looc", "lat": 10.51004, "lng": 124.02709 },
+  { "name": "Sabang", "lat": 10.49539, "lng": 124.03078 },
+  { "name": "Maslog", "lat": 10.48211, "lng": 124.02239 },
+  { "name": "Magay", "lat": 10.47203, "lng": 124.01838 },
+  { "name": "Estaca", "lat": 10.43694, "lng": 124.00809 },
+  { "name": "Yati", "lat": 10.38927, "lng": 123.98062 },
+  { "name": "Tayud", "lat": 10.37696, "lng": 123.99255 },
+  { "name": "Jugan", "lat": 10.37849, "lng": 123.97229 },
+  { "name": "Jagobiao", "lat": 10.36735, "lng": 123.94365 },
+  { "name": "Basak Mandaue", "lat": 10.35410, "lng": 123.94780 },
+  { "name": "Paknaan", "lat": 10.34180, "lng": 123.95850 },
+  { "name": "Subangdaku", "lat": 10.32350, "lng": 123.92090 },
+  { "name": "Mabolo", "lat": 10.31760, "lng": 123.91360 },
+  { "name": "Fuente Osmeña", "lat": 10.31020, "lng": 123.89340 },
+  { "name": "Carbon", "lat": 10.29280, "lng": 123.89810 }
+]
